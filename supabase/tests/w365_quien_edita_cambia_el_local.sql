@@ -119,16 +119,31 @@ select pg_temp.ok(pg_temp.rol('00000000-0000-4000-d365-000000000001', '00000000-
 select pg_temp.ok(pg_temp.registros('00000000-0000-4000-d365-000000000001') = 0,
                   'el dueño del evento no registra en admin_ediciones');
 
--- 2. Un colaborador editor -------------------------------------------------------------------
+-- 2. Ni un editor ni un admin del evento: solo el owner --------------------------------------
+-- M3, sin vínculo con E1, tiene un local propio: si un editor pudiera mover el evento ahí,
+-- M3 quedaría admin (addenda del spec, 14-dic-2026).
+insert into public.venues (id, name, type, pais, owner_id) values
+ ('00000000-0000-4000-b365-000000000005', 'Local de M3 W365', 'bar', 'CL', '00000000-0000-4000-a365-000000000003');
 set local role authenticated;
 select pg_temp.como('00000000-0000-4000-a365-000000000002');
+select pg_temp.falla($q$select public.cambiar_local_evento('00000000-0000-4000-d365-000000000001', '00000000-0000-4000-b365-000000000005')$q$,
+                     'no tienes permiso para editar este evento');
+-- L2, dueño del local actual: admin del evento, no owner.
+select pg_temp.como('00000000-0000-4000-a365-00000000002a');
+select pg_temp.falla($q$select public.cambiar_local_evento('00000000-0000-4000-d365-000000000001', '00000000-0000-4000-b365-000000000001')$q$,
+                     'no tienes permiso para editar este evento');
+reset role;
+select pg_temp.ok((select venue_id = '00000000-0000-4000-b365-000000000002' from public.events where id = '00000000-0000-4000-d365-000000000001'),
+                  'editor y admin del evento: E1 no se movió');
+select pg_temp.ok(pg_temp.rol('00000000-0000-4000-d365-000000000001', '00000000-0000-4000-a365-000000000003') is null,
+                  'el cómplice del editor no queda colaborador');
+set local role authenticated;
+select pg_temp.como('00000000-0000-4000-a365-000000000001');
 select public.cambiar_local_evento('00000000-0000-4000-d365-000000000001', '00000000-0000-4000-b365-000000000001');
 reset role;
-select pg_temp.ok((select venue_id = '00000000-0000-4000-b365-000000000001' from public.events where id = '00000000-0000-4000-d365-000000000001'),
-                  'colaborador editor: también puede');
 select pg_temp.ok(pg_temp.rol('00000000-0000-4000-d365-000000000001', '00000000-0000-4000-a365-00000000002a') is null
                   and pg_temp.rol('00000000-0000-4000-d365-000000000001', '00000000-0000-4000-a365-00000000001a') = 'admin/venue_owner',
-                  'colaborador editor: los permisos siguen al local');
+                  'de vuelta al Bar Uno: los permisos siguen al local');
 
 -- 3. Sin permiso, anon y datos que no existen ------------------------------------------------
 set local role authenticated;
@@ -208,17 +223,16 @@ select pg_temp.ok((select to_jsonb(e) = a.fila from public.events e, antes_e3 a 
 select pg_temp.ok(pg_temp.rol('00000000-0000-4000-d365-000000000003', '00000000-0000-4000-a365-00000000001a') = 'admin/venue_owner',
                   'con entradas: los colaboradores quedan igual');
 
--- Con la entrada puesta, un cambio dentro del mismo país sí se puede. Lo hace L1, dueño del
--- local actual sin otro vínculo con el evento: deja de administrarlo.
+-- Con la entrada puesta, un cambio dentro del mismo país sí se puede.
 set local role authenticated;
-select pg_temp.como('00000000-0000-4000-a365-00000000001a');
+select pg_temp.como('00000000-0000-4000-a365-000000000001');
 select public.cambiar_local_evento('00000000-0000-4000-d365-000000000003', '00000000-0000-4000-b365-000000000002');
 reset role;
 select pg_temp.ok((select venue_id = '00000000-0000-4000-b365-000000000002' and pais = 'CL' and moneda = 'CLP'
                      from public.events where id = '00000000-0000-4000-d365-000000000003'),
                   'con entradas, mismo país: cambia de local');
 select pg_temp.ok(pg_temp.rol('00000000-0000-4000-d365-000000000003', '00000000-0000-4000-a365-00000000001a') is null,
-                  'el dueño del local anterior sin otro vínculo sale, aunque haya sido quien lo cambió');
+                  'con entradas, mismo país: sale el dueño del local anterior');
 
 -- 8. El dueño del local anterior es además la banda principal --------------------------------
 set local role authenticated;

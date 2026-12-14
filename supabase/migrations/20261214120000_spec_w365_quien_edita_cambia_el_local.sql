@@ -1,13 +1,14 @@
--- Spec W-365 (sonopolisWeb) — Quien edita el evento cambia su local.
+-- Spec W-365 (sonopolisWeb) — El dueño del evento cambia su local.
 -- Ver sonopolisWeb/specs/w365-datos-quien-edita-cambia-el-local.md
---
--- NO APLICAR (db push) sin resolver «Bugs encontrados al aplicar» del spec: un 'editor' puede
--- fabricar administradores permanentes moviendo el evento a un local de una cuenta cómplice.
 --
 -- El mapa y «Cómo llegar» leen venues.lat/lng por events.venue_id: cambiar el local es cambiar
 -- venue_id (y venue_name, que muestra la cartelera) y reasignar quién administra el evento.
 -- La policy events_update solo mira can_edit_event, así que hasta hoy cualquier colaborador
 -- podía escribir venue_id/venue_name a mano sin reasignar nada: la guardia del punto 2 lo cierra.
+--
+-- Solo el owner del evento y el admin de Sonópolis (decisión del 14-dic-2026, addenda del spec):
+-- la función reparte permisos, así que un editor podría dejar de admin a una cuenta cómplice
+-- moviendo el evento a su local.
 
 -- 1. cambiar_local_evento ---------------------------------------------------------------------
 create or replace function public.cambiar_local_evento(p_event uuid, p_venue uuid)
@@ -28,7 +29,7 @@ begin
   if not found then
     raise exception 'no existe ese evento';
   end if;
-  if public.can_edit_event(p_event) is not true then
+  if public.event_role_of(p_event) is distinct from 'owner' and public.es_admin_sonopolis() is not true then
     raise exception 'no tienes permiso para editar este evento';
   end if;
   select * into v_nuevo from public.venues where id = p_venue;
@@ -76,8 +77,7 @@ begin
     on conflict (event_id, user_id) do nothing;
   end if;
 
-  -- Solo queda registro de lo que hace el admin de Sonópolis (W-341); el dueño y los
-  -- colaboradores editan lo suyo.
+  -- Solo queda registro de lo que hace el admin de Sonópolis (W-341); el dueño edita lo suyo.
   if public.es_admin_sonopolis() then
     perform public._admin_registrar('events', p_event, 'editar',
       jsonb_build_object('venue_id', v_ev.venue_id, 'venue_name', v_ev.venue_name, 'pais', v_ev.pais),
