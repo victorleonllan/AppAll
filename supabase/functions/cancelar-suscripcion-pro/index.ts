@@ -9,6 +9,8 @@ import { cuentaMP } from '../_shared/cuentasMP.ts';
 // Orden: primero Mercado Pago, después la base. Si MP no canceló, va a seguir
 // cobrando, así que la base no se toca. Si MP canceló y la base falla, el webhook
 // (`subscription_preapproval` → cancelada) reintenta el mismo cierre.
+//
+// Spec W-369 — con `modulo` se cancela la suscripción de ese módulo de Pro.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -30,27 +32,39 @@ const json = (body: unknown, status: number) =>
 
 const SIN_ACTIVA = 'No tienes una suscripción activa';
 
+// Spec W-369.
+const MODULOS = ['mailing', 'whatsapp', 'redes'];
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS });
   }
 
   try {
-    const { tenant_type, tenant_id } = await req.json();
+    const { tenant_type, tenant_id, modulo } = await req.json();
 
-    // 1. El permiso lo decide Postgres: pro_mi_suscripcion (spec 161) devuelve cero
-    // filas a quien no es la cuenta dueña.
+    // Spec W-369 — un `modulo` mal escrito no puede terminar cancelando otra cosa.
+    const conModulo = modulo !== undefined && modulo !== null;
+    if (conModulo && !MODULOS.includes(modulo)) {
+      return json({ error: 'módulo inválido' }, 400);
+    }
+
+    // 1. El permiso lo decide Postgres: pro_mi_suscripcion (spec 161) y, por módulo,
+    // pro_mis_modulos (W-368) devuelven cero filas a quien no es la cuenta dueña.
     const usuario = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     });
-    const { data: filas, error: errMia } = await usuario.rpc('pro_mi_suscripcion', {
-      p_tenant_type: tenant_type,
-      p_tenant_id: tenant_id,
-    });
+    const { data: filas, error: errMia } = await usuario.rpc(
+      conModulo ? 'pro_mis_modulos' : 'pro_mi_suscripcion',
+      { p_tenant_type: tenant_type, p_tenant_id: tenant_id },
+    );
     if (errMia) {
       return json({ error: errMia.message }, 400);
     }
-    const mia = filas?.[0];
+    // pro_mis_modulos trae una fila por módulo, tenga o no suscripción.
+    const mia = conModulo
+      ? filas?.find((f: { modulo: string }) => f.modulo === modulo)
+      : filas?.[0];
     if (!mia) {
       return json({ error: 'Solo la cuenta de este local o banda puede cancelar su suscripción' }, 403);
     }
@@ -97,7 +111,7 @@ serve(async (req) => {
       return json({ error: 'Se canceló en Mercado Pago, pero no se pudo actualizar tu panel. Recarga en unos minutos.' }, 500);
     }
 
-    return json({ pro_hasta: hasta }, 200);
+    return json({ pro_hasta: hasta, ...(conModulo ? { modulo } : {}) }, 200);
   } catch (err) {
     console.error('cancelar-suscripcion-pro falló', err);
     return json({ error: 'No se pudo cancelar la suscripción' }, 500);
