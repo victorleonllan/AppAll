@@ -419,6 +419,13 @@ select pg_temp.ok((select count(*) = 2 from public.correo_tomar_cola(5)), 'toma 
 select pg_temp.ok((select count(*) = 0 from public.correo_tomar_cola(5)), 'recién tomadas no se repiten');
 update public.crm_correos set tomado_at = now() - interval '11 minutes' where asunto = 'A';
 select pg_temp.ok((select string_agg(asunto, ',') = 'A' from public.correo_tomar_cola(5)), 'a los 10 minutos se retoma');
+-- Turnos: con una pasada de 1, sale la que lleva más tiempo sin tomarse, no la más vieja.
+update public.crm_correos
+   set created_at = now() - case when asunto = 'A' then interval '9 days' else interval '1 day' end,
+       tomado_at  = now() - case when asunto = 'A' then interval '20 minutes' else interval '1 day' end
+ where estado = 'en_cola';
+select pg_temp.ok((select count(*) = 1 and bool_and(asunto <> 'A') from public.correo_tomar_cola(1)), 'la cola va por turnos');
+select pg_temp.ok((select string_agg(asunto, ',') = 'A' from public.correo_tomar_cola(1)), 'después le toca a la otra');
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-4000-a368-00000000002a');
@@ -486,7 +493,7 @@ select pg_temp.ok((select count(*) = 0 from public.whatsapp_programados), 'los a
 -- 11. Tareas --------------------------------------------------------------------------------
 select public.correo_tick();
 select public.whatsapp_tick();
-select pg_temp.ok((select schedule = '0 14 * * *' and command = 'select public.correo_tick()'
+select pg_temp.ok((select schedule = '*/15 14-16 * * *' and command = 'select public.correo_tick()'
                      from cron.job where jobname = 'correo-cola'), 'cron de correo');
 select pg_temp.ok((select schedule = '*/5 * * * *' and command = 'select public.whatsapp_tick()'
                      from cron.job where jobname = 'whatsapp-programados'), 'cron de whatsapp');

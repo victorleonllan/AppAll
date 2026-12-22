@@ -960,7 +960,9 @@ begin
       from public.crm_correos c
      where c.estado = 'en_cola'
        and (c.tomado_at is null or c.tomado_at < now() - interval '10 minutes')
-     order by c.created_at
+     -- Primero la que lleva más sin salir: por fecha de creación, las más viejas
+     -- ocuparían todas las pasadas y las demás no recibirían su cupo del día.
+     order by c.tomado_at nulls first, c.created_at
      limit greatest(coalesce(p_limite, 0), 0)
      for update skip locked
   )
@@ -1160,6 +1162,8 @@ exception when others then
 end;
 $$;
 
--- 14:00 UTC = 11:00 en Chile (10:00 en horario de invierno).
-select cron.schedule('correo-cola', '0 14 * * *', 'select public.correo_tick()');
+-- 14:00 UTC = 11:00 en Chile (10:00 en horario de invierno). Cada pasada toma 5
+-- correos: 12 pasadas en 3 horas atienden 60 al día. El cupo diario impide que uno
+-- mande de más aunque lo tomen dos veces.
+select cron.schedule('correo-cola', '*/15 14-16 * * *', 'select public.correo_tick()');
 select cron.schedule('whatsapp-programados', '*/5 * * * *', 'select public.whatsapp_tick()');
