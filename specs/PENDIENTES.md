@@ -1332,3 +1332,15 @@ relee al volver.
   criterio que sus filtros de local/comuna), pero el spec 056 se escribió antes de tocar ese
   repo. Ver el addendum del 2026-08-25 en `specs/056-frontend-picker-genero.md`. Recalibrar
   es spec nuevo (siguiente número libre) si Victor lo pide.
+
+## Spec 211 — lo que el admin de la app no puede leer de los módulos (24-dic-2026)
+
+La web lee con `service_role` o con variables del servidor; la app solo tiene la sesión del admin. Faltan:
+
+- Si cada módulo está encendido en el servidor y qué variable falta (por eso el spec 216 no deja **poner**
+  un módulo a la venta, solo quitarlo).
+- Mensajes de WhatsApp de toda la plataforma.
+- Avisos de WhatsApp enviados a mano y publicaciones de redes de cada tenant.
+
+Cubrirlos pide una ruta nueva de admin en `sonopolisWeb` y un spec de app que la lea.
+

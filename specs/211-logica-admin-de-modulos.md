@@ -1,6 +1,6 @@
 # Spec 211 — Administrar los módulos de Pro (lógica)
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores fuera de `supabase/functions`; 18 comprobaciones con `tsx` de `estadoDelModulo` y `leerCupo`; `admin_dar_modulo`, `admin_modulo_precio` y `admin_cupo` probadas en la base local como admin y como no admin, en transacción revertida. Las lecturas y los hooks no se ejecutaron desde la app. No está en producción.
 > Capa: LÓGICA. `src/lib/adminModulos.ts` (nuevo), `src/hooks/useAdminModulos.ts` (nuevo), `src/hooks/useModulosDelTenant.ts` (nuevo), `src/hooks/useTenantAdmin.ts`.
 > Depende de: spec 208.
 > Hermano en la web: `libs/data/adminModulos.js` y la parte de admin de `libs/data/modulosPro.js` (W-370, W-376).
@@ -70,3 +70,13 @@ Cubrirlos pide una ruta nueva en la web: queda anotado en `specs/PENDIENTES.md`.
 - Los scripts de prueba van en `mktemp -d`, nunca en el repo.
 - Al cerrar, la línea de estado queda así, sin las palabras «pendiente» ni «sin aplicar»:
   `> Estado: **aplicado en el repo** (AAAA-MM-DD) — <qué verificaste>. No está en producción.`
+
+## Notas al aplicar (2026-12-24)
+
+- `tsx` no puede cargar nada que importe `supabase.ts` (arrastra `react-native`): `estadoDelModulo` y
+  `leerCupo` quedaron en `src/lib/adminModulosPuro.ts`; `adminModulos.ts` las reexporta.
+- `estadoDelModulo(...).vigente` habla solo del módulo (lo que se puede «Quitar»). El Pro anterior se
+  pregunta con `esPro`.
+- Antes de la primera lectura cada bloque de los dos hooks vale `{ error: 'Cargando…' }`: un `datos` vacío
+  mostraría «0».
+- Con un 404 de `/api/whatsapp/programados`, el bloque `avisos` dice que la web todavía no los tiene.
