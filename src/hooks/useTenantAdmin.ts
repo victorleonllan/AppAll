@@ -93,17 +93,35 @@ async function cargarPrincipal(tipo: TipoTenant, id: string, filaTenant: Promise
   };
 }
 
+const COLUMNAS_SUSCRIPCION = 'codigo, monto, moneda, estado, correo_cuenta, link_pedido_at, created_at';
+
+/** Spec 211 — solo las suscripciones del Pro anterior: las de un módulo (`modulo` con
+ * valor) van en su propio bloque. Sin la columna (W-368 sin aplicar) todas son del Pro
+ * anterior y se lee como antes. */
+async function leerSuscripcionesProAnterior(
+  tipo: TipoTenant,
+  id: string
+): Promise<{ data: any[] | null; error: any }> {
+  const pedir = (columnas: string) =>
+    supabase
+      .from('pro_suscripciones')
+      .select(columnas)
+      .eq('tenant_type', tipo)
+      .eq('tenant_id', id)
+      .order('created_at', { ascending: false });
+
+  const { data, error } = await pedir(`${COLUMNAS_SUSCRIPCION}, modulo`);
+  if (!error) return { data: ((data ?? []) as any[]).filter((s) => !s.modulo), error };
+  if (error.code !== '42703' && error.code !== 'PGRST204') return { data: null, error };
+  return pedir(COLUMNAS_SUSCRIPCION);
+}
+
 /** Port de `cargarSuscripcion` (`app/(private)/admin/crm/[tipo]/[id]/page.js:155`).
  * `precioSugerido` sale de `paises_cobro.pro_precio_mensual` (spec 111), no de una constante. */
 async function cargarSuscripcion(tipo: TipoTenant, id: string, pais: string | null) {
   const [cuenta, suscripciones, paises] = await Promise.all([
     supabase.rpc('admin_cuenta_del_tenant', { p_tenant_type: tipo, p_tenant_id: id }),
-    supabase
-      .from('pro_suscripciones')
-      .select('codigo, monto, moneda, estado, correo_cuenta, link_pedido_at, created_at')
-      .eq('tenant_type', tipo)
-      .eq('tenant_id', id)
-      .order('created_at', { ascending: false }),
+    leerSuscripcionesProAnterior(tipo, id),
     supabase.from('paises_cobro').select('pais, moneda, pro_precio_mensual'),
   ]);
   if (cuenta.error) throw cuenta.error;
