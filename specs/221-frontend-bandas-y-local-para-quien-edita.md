@@ -1,6 +1,6 @@
 # Spec 221 — Quien edita el evento cambia sus bandas, y el owner, el local
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores fuera de `supabase/functions`, export web sin errores, `grep` del criterio 2 vacío, sin hex ni `Alert.alert` nuevos, y criterio 3 en la base local con transacción revertida (owner cambia, editor recibe error, editor agrega y quita banda). No está en producción.
 > Capa: FRONTEND. `src/components/BandasYLocal.tsx` (nuevo), `src/components/BandasYLocalAdmin.tsx`, `src/screens/EditarEventoScreen.tsx`, `src/lib/adminEdicion.ts`.
 > Depende de: spec 218, spec 220.
 > Hermano en la web: `components/BandasYLocal.js` (W-360, W-367).
@@ -58,3 +58,13 @@ corrige.
 - Los scripts de prueba van en `mktemp -d`, nunca en el repo.
 - Al cerrar, la línea de estado queda así, sin las palabras «pendiente» ni «sin aplicar»:
   `> Estado: **aplicado en el repo** (AAAA-MM-DD) — <qué verificaste>. No está en producción.`
+
+## Bugs encontrados al aplicar (2026-12-24)
+
+1. **«Deshabilitado sin datos o sin pin» deja un callejón sin salida donde no hay mapa** (web, Android
+   sin clave): `UbicacionLocal` ofrece «Continuar sin ubicación», que no entrega pin, y el botón no se
+   habilitaría nunca. Se deshabilita mientras la ubicación no esté **resuelta**, igual que crear evento y
+   como pide el spec 220 (`resuelta`). Donde hay mapa es lo mismo que exigir pin.
+2. El aviso «márcala en «Dónde»» de la web no sirve: la edición del evento en la app no tiene ese bloque.
+   Dice «márcala desde Editar local».
+

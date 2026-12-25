@@ -297,11 +297,6 @@ export async function adminUnirBandas(
   return rpc('admin_unir_bandas', { p_origen: origenId, p_destino: destinoId });
 }
 
-/** Devuelve la fila del evento. */
-export async function adminCambiarLocalEvento(eventId: string, venueId: string): Promise<any> {
-  return rpc('admin_cambiar_local_evento', { p_event: eventId, p_venue: venueId });
-}
-
 /**
  * Spec 218 (W-366) — cambia el local y reasigna quién es admin del evento. La base
  * acepta al `owner` y al admin de Sonópolis (W-365). Devuelve la fila del evento.

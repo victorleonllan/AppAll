@@ -25,7 +25,8 @@ import AccionesEvento from '../components/AccionesEvento';
 import InvitarBandasDelEvento from '../components/InvitarBandasDelEvento';
 import InvitarLocalDelEvento from '../components/InvitarLocalDelEvento';
 import AvisoEdicionAdmin from '../components/AvisoEdicionAdmin';
-import BandasYLocalAdmin from '../components/BandasYLocalAdmin';
+import BandasYLocal from '../components/BandasYLocal';
+import { puedeCambiarLocal } from '../lib/localDelEvento';
 import { PAIS_POR_DEFECTO, etiquetaPais } from '../constants/paises';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
 import { useEstilos } from '../hooks/useEstilos';
@@ -35,9 +36,9 @@ const MAX_DESCRIPCION = 900;
 
 /**
  * Spec 034 — formulario igual al de CrearEventoScreen pero precargado y sin
- * selector de venue/artista: cambiar venueId o artistId reabre la pregunta de
- * a quién agregar al equipo, que events_claim_owner_trg solo resuelve en el
- * INSERT. Está fuera de alcance a propósito.
+ * selector de venue/artista: cambiar venueId o artistId cambia quién está en el
+ * equipo, y eso no se hace con el UPDATE del formulario. Las bandas y el local se
+ * cambian en el bloque `BandasYLocal` (spec 221), con sus propias funciones.
  *
  * Spec 136 — corrige además fecha exacta (`comienza_at`), país, descripción,
  * tipo de precio y preventas, flyer y, solo para el owner, los datos para el
@@ -207,9 +208,13 @@ export default function EditarEventoScreen() {
           }
         />
       )}
-      {permisos.esAdmin && (
-        <BandasYLocalAdmin
+      {permisos.puedeEditar && user && (
+        <BandasYLocal
           eventoId={evento.id}
+          userId={user.id}
+          admin={permisos.esAdmin}
+          puedeCambiarLocal={puedeCambiarLocal({ rol: permisos.rol, admin: permisos.esAdmin })}
+          esOwner={esOwner}
           local={evento.venueId ? { id: evento.venueId, nombre: evento.venueName } : null}
           onCambio={refresh}
           // Sin esto, guardar el formulario pisaría el nombre nuevo con el viejo.
@@ -357,10 +362,6 @@ export default function EditarEventoScreen() {
             <DatosPagoEvento value={datosPago} onChange={setDatosPago} obligatorio={false} />
           </>
         )}
-
-        <Text style={styles.aviso}>
-          El local ({evento.venueName}) y el artista vinculado no se pueden cambiar desde acá.
-        </Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 

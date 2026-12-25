@@ -1331,6 +1331,25 @@ Se cerró con `tsc`, `expo export` web y `grep`: no se abrió la pantalla ni se 
 3. **V (219-c):** compra con Flow: el botón y el texto de espera dicen «Flow».
 4. **V (219-d):** en web, «Reabrir» abre la pasarela también con el bloqueo de ventanas activo.
 
+## Bandas y local para quien edita 🟢 spec 221 aplicado, falta verificar en dispositivo (24-dic-2026)
+
+Se cerró con `tsc`, `expo export` web, `grep` y SQL en la base local: no se abrió la pantalla.
+Con cuentas y eventos propios, logout con `scope: 'local'` al terminar. Reemplaza la mitad
+«sin bloque «Bandas y local»» de **V (206-e)**.
+
+1. **V (221-a):** owner → «Editar» su evento: el bloque dice «Bandas y local»; agrega y quita una
+   banda, cambia el local y crea uno nuevo con pin (con correo propio, ver si llega la invitación).
+2. **V (221-b):** editor → dice «Bandas», sin local ni «Cambiar» en la principal; agrega una banda
+   (y crea una ficha nueva) y quita otra; su propia cuenta lleva «(tú)» y no tiene «Quitar».
+3. **V (221-c):** admin → cambia banda principal y local en un evento ajeno.
+
+Detectado al aplicar, sin corregir:
+
+- Al cambiar a un local de **otro país**, el formulario de «Editar evento» conserva el país anterior y
+  «Guardar cambios» lo vuelve a escribir. Ya pasaba con el admin (spec 206).
+- Un músico dueño del local que registró no tiene «Editar local» en la app: no puede marcar ese pin
+  después de cambiar el local, aunque el aviso lo mande ahí.
+
 ## Cosas menores, anotadas para no perderlas
 
 - Un deploy de Vercel quedó en estado **Error** (2026-08-06, ~23h antes del deploy actual). Nunca se revisaron sus logs
