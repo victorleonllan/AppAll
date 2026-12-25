@@ -1,6 +1,6 @@
 # Spec 208 — Los tres módulos de Sonópolis Pro: catálogo, permiso y lectura
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores fuera de `supabase/functions`; 34 comprobaciones con `tsx` de la regla y de los textos contra la web. Sin probar contra una base ni en dispositivo. No está en producción.
 > Capa: LÓGICA. `src/lib/modulosPro.ts` (nuevo), `src/lib/modulosProDatos.ts` (nuevo), `src/hooks/useModulosPro.ts` (nuevo), `src/hooks/useTenantCrm.ts`, `src/hooks/useTenantRedes.ts`, `src/hooks/useAvisoWhatsApp.ts`.
 > Depende de: spec 148, spec 168.
 > Hermano en la web: `libs/modulosPro.js`, `libs/data/modulosPro.js` (W-370).
@@ -88,3 +88,10 @@ lee con `service_role`, que la app no tiene.
 - Los scripts de prueba van en `mktemp -d`, nunca en el repo.
 - Al cerrar, la línea de estado queda así, sin las palabras «pendiente» ni «sin aplicar»:
   `> Estado: **aplicado en el repo** (AAAA-MM-DD) — <qué verificaste>. No está en producción.`
+
+## Bugs encontrados al aplicar (2026-12-24)
+
+- El criterio 4 choca con la decisión sobre `useTenantRedes.ts`: ese `esPro` debe conservar **el mismo
+  valor** hasta el spec 215, y para eso el archivo tiene que seguir llamando a `esPro()`. Se mantuvo la
+  decisión. Hoy el `grep` sale vacío en `useAvisoWhatsApp.ts`; en `useTenantRedes.ts` devuelve las dos
+  líneas del campo `esPro` y quedará vacío cuando el spec 215 lo quite.
