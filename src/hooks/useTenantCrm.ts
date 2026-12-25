@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useVenues } from '../context/VenuesContext';
 import { Evento } from '../types';
+import type { ModulosActivos } from '../lib/modulosPro';
+import { leerModulosActivos, useModulosActivos } from './useModulosPro';
 
 export type TipoTenant = 'venue' | 'musician';
 
@@ -10,8 +12,11 @@ export interface TenantCrm {
   tipo: TipoTenant;
   id: string;
   nombre: string;
-  sonopolisProHasta: string | null;   // se pasa tal cual a esPro() del spec 148
+  sonopolisProHasta: string | null;   // el Pro anterior, que abre los tres módulos
+  modulosPro: ModulosActivos;         // spec 208: se consulta con tieneModulo()
 }
+
+type TenantBase = Omit<TenantCrm, 'modulosPro'>;
 
 /**
  * Spec 149 — el CRM propio. Port de `getTenantPropio`
@@ -28,6 +33,10 @@ export function useTenantPropio(tipo: TipoTenant): {
   const [cargandoPerfil, setCargandoPerfil] = useState(tipo === 'musician' && Boolean(userId));
   const [error, setError] = useState<string | null>(null);
 
+  // Mismo criterio que DashboardLocalScreen.tsx:56.
+  const venue = tipo === 'venue' && userId ? allVenues.find((v) => v.ownerId === userId) : undefined;
+  const delLocal = useModulosActivos(venue ? 'venue' : null, venue?.id ?? null);
+
   useEffect(() => {
     if (tipo !== 'musician' || !userId) {
       setPerfil(null);
@@ -43,7 +52,7 @@ export function useTenantPropio(tipo: TipoTenant): {
       .select('id, role, nombre, sonopolis_pro_hasta')
       .eq('id', userId)
       .maybeSingle()
-      .then(({ data, error: err }) => {
+      .then(async ({ data, error: err }) => {
         if (!vigente) return;
         if (err) {
           setPerfil(null);
@@ -52,11 +61,14 @@ export function useTenantPropio(tipo: TipoTenant): {
           setPerfil(null);
         } else {
           const d: any = data;
+          const modulosPro = await leerModulosActivos('musician', d.id);
+          if (!vigente) return;
           setPerfil({
             tipo: 'musician',
             id: d.id,
             nombre: d.nombre || 'Tu banda',
             sonopolisProHasta: d.sonopolis_pro_hasta ?? null,
+            modulosPro,
           });
         }
         setCargandoPerfil(false);
@@ -68,13 +80,17 @@ export function useTenantPropio(tipo: TipoTenant): {
 
   if (tipo === 'venue') {
     if (!userId) return { tenant: null, cargando: false, error: null };
-    // Mismo criterio que DashboardLocalScreen.tsx:56.
-    const venue = allVenues.find((v) => v.ownerId === userId);
     return {
       tenant: venue
-        ? { tipo: 'venue', id: venue.id, nombre: venue.name, sonopolisProHasta: venue.sonopolisProHasta ?? null }
+        ? {
+            tipo: 'venue',
+            id: venue.id,
+            nombre: venue.name,
+            sonopolisProHasta: venue.sonopolisProHasta ?? null,
+            modulosPro: delLocal.modulos,
+          }
         : null,
-      cargando: cargandoVenues,
+      cargando: cargandoVenues || delLocal.cargando,
       error: null,
     };
   }
@@ -87,7 +103,7 @@ async function tenantDePerfil(
   profileId: string,
   nombreRespaldo: string,
   exigirMusico: boolean
-): Promise<TenantCrm | null> {
+): Promise<TenantBase | null> {
   const { data, error } = await supabase
     .from('profiles')
     .select('id, role, nombre, sonopolis_pro_hasta')
@@ -114,7 +130,7 @@ async function tenantDePerfil(
  * Spec 188 (W-348) — la banda con cuenta es `events.musico_id`. Una ficha suelta
  * (`events.artist_id`) no tiene cuenta ni tenant.
  */
-async function resolverTenantDelEvento(evento: Evento): Promise<TenantCrm | null> {
+async function buscarTenantDelEvento(evento: Evento): Promise<TenantBase | null> {
   // 1. Creador músico. Para un tercero la RLS de profiles (spec 020) solo deja ver
   // filas musician: un creador que no es músico vuelve null y se sigue.
   if (evento.createdBy) {
@@ -141,6 +157,13 @@ async function resolverTenantDelEvento(evento: Evento): Promise<TenantCrm | null
   if (evento.musicoId) return tenantDePerfil(evento.musicoId, evento.artista, false);
 
   return null;
+}
+
+/** El tenant del evento con sus módulos. */
+export async function resolverTenantDelEvento(evento: Evento): Promise<TenantCrm | null> {
+  const tenant = await buscarTenantDelEvento(evento);
+  if (!tenant) return null;
+  return { ...tenant, modulosPro: await leerModulosActivos(tenant.tipo, tenant.id) };
 }
 
 export function useTenantDelEvento(evento: Evento | null | undefined): {

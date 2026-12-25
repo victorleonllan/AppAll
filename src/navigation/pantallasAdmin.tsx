@@ -9,6 +9,7 @@ import AdminPagosScreen from '../screens/AdminPagosScreen';
 import AdminEventosScreen from '../screens/AdminEventosScreen';
 import AdminCrmScreen from '../screens/AdminCrmScreen';
 import AdminTenantScreen from '../screens/AdminTenantScreen';
+import AdminModulosScreen from '../screens/AdminModulosScreen';
 import AdminLocalesScreen from '../screens/AdminLocalesScreen';
 import AdminVisitasScreen from '../screens/AdminVisitasScreen';
 import AdminMusicosScreen from '../screens/AdminMusicosScreen';
@@ -24,6 +25,8 @@ export type AdminParamList = {
   AdminEventos: undefined;
   // Spec 159 — `nombre` viaja solo para el título: la pantalla lo vuelve a leer de la base.
   AdminCrm: undefined;
+  // Spec 216 — precio, venta y cupos de los módulos de Pro.
+  AdminModulos: undefined;
   AdminTenant: { tipo: TipoTenant; id: string; nombre: string };
   AdminLocales: undefined;
   // Spec 172 — visitantes de la web por cartelera de país.
@@ -54,6 +57,7 @@ export function pantallasAdmin(Stack: { Group: any; Screen: any }) {
       <Stack.Screen name="AdminPagos" component={AdminPagosScreen} options={{ title: 'Pagos' }} />
       <Stack.Screen name="AdminEventos" component={AdminEventosScreen} options={{ title: 'Eventos' }} />
       <Stack.Screen name="AdminCrm" component={AdminCrmScreen} options={{ title: 'CRM' }} />
+      <Stack.Screen name="AdminModulos" component={AdminModulosScreen} options={{ title: 'Módulos Pro' }} />
       <Stack.Screen name="AdminVisitas" component={AdminVisitasScreen} options={{ title: 'Visitas' }} />
       <Stack.Screen
         name="AdminTenant"

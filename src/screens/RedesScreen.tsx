@@ -137,7 +137,7 @@ export default function RedesScreen() {
   const styles = useEstilos(crearEstilos);
   const tenant = useTenantRedes();
   const enFoco = useIsFocused();
-  const habilitado = tenant.estado === 'listo' && tenant.esPro;
+  const habilitado = tenant.estado === 'listo' && tenant.tieneRedes;
   const cuentas = useConexionesRedes(tenant.tenantType, habilitado);
   const historial = usePublicacionesRedes(
     tenant.tenantType,

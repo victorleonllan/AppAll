@@ -113,7 +113,7 @@ export default function PublicarRedesScreen() {
   const eventoId = route.params?.eventoId ?? null;
 
   const tenant = useTenantRedes();
-  const habilitado = tenant.estado === 'listo' && tenant.esPro;
+  const habilitado = tenant.estado === 'listo' && tenant.tieneRedes;
   const cuentas = useConexionesRedes(tenant.tenantType, habilitado);
   const medios = useSubirMediosRedes(tenant.tenantType);
   const { eventos } = useEventos();

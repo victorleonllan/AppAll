@@ -16,6 +16,10 @@ import { confirmar } from '../lib/confirm';
 import TarjetaEvento from '../components/TarjetaEvento';
 import TarjetaPro from '../components/TarjetaPro';
 import { useMiSuscripcionPro } from '../hooks/useMiSuscripcionPro';
+import { useModulosPro } from '../hooks/useModulosPro';
+import FilaModulo from '../components/modulos/FilaModulo';
+import { ClaveModulo, MODULOS_PRO } from '../lib/modulosPro';
+import { esPro } from '../lib/pro';
 import BotonAdmin from '../components/BotonAdmin';
 import NumerosPanel from '../components/NumerosPanel';
 import { PAIS_POR_DEFECTO } from '../constants/paises';
@@ -123,6 +127,19 @@ export default function PerfilMusicoScreen() {
     'musician',
     !esMock && perfil ? perfil.id : null,
   );
+
+  // Spec 212 — los módulos de Pro, releídos al volver al panel.
+  const { activos: modulosActivos, recargar: recargarModulos } = useModulosPro(
+    'musician',
+    !esMock && perfil ? perfil.id : null,
+  );
+  useFocusEffect(
+    useCallback(() => {
+      recargarModulos();
+    }, [recargarModulos])
+  );
+  const verModulo = (modulo: ClaveModulo) =>
+    (navigation as any).navigate('ModuloPro', { modulo, tipo: 'musician' });
 
   if (!user || cargando) {
     return (
@@ -250,7 +267,14 @@ export default function PerfilMusicoScreen() {
             onVerContactos={() => (navigation as any).navigate('Contactos', { tipo: 'musician' })}
             suscripcion={suscripcion}
             onCambio={recargarSuscripcion}
+            modulosActivos={modulosActivos}
+            onVerModulo={verModulo}
           />
+          {/* Spec 212 — con el Pro anterior la tarjeta no trae las filas: van debajo. */}
+          {esPro(perfil) &&
+            MODULOS_PRO.map((m) => (
+              <FilaModulo key={m.clave} modulo={m} activo onPress={() => verModulo(m.clave)} />
+            ))}
         </View>
       )}
 
@@ -290,13 +314,6 @@ export default function PerfilMusicoScreen() {
           onPress={() => (navigation as any).navigate('Contactos', { tipo: 'musician' })}
         >
           <Text style={styles.textoBotonSecundario}>✉️ Correo</Text>
-        </TouchableOpacity>
-        {/* Spec 157 — también sin Pro: lleva a la explicación neutra, no a una oferta. */}
-        <TouchableOpacity
-          style={styles.botonEscaner}
-          onPress={() => (navigation as any).navigate('Redes')}
-        >
-          <Text style={styles.textoBotonSecundario}>📣 Redes</Text>
         </TouchableOpacity>
       </View>
 

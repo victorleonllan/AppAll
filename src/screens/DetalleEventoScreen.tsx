@@ -30,6 +30,7 @@ import { formatearMonto } from '../lib/precio';
 import { URL_WEB, VERSION_PREVIEW_LINK } from '../constants/web';
 import { Pasarela, getPasarelas, NOMBRE_PASARELA } from '../lib/pasarelas';
 import { crearPagoCompra, ErrorPago, mensajeErrorPago } from '../lib/pagoCompra';
+import { guardarCheckout } from '../lib/checkoutGuardado';
 import { confirmar } from '../lib/confirm';
 import { CarteleraStackParamList } from '../navigation/CarteleraStack';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
@@ -131,7 +132,7 @@ export default function DetalleEventoScreen() {
   // el show de una banda en su sala. La API vuelve a revisar el rol (`event_role_of`).
   const tenantRedes = useTenantRedes();
   const redesHabilitado =
-    tenantRedes.estado === 'listo' && tenantRedes.esPro && !!permisos.rol && evento?.status !== 'cancelled';
+    tenantRedes.estado === 'listo' && tenantRedes.tieneRedes && !!permisos.rol && evento?.status !== 'cancelled';
   const { disponibles: redesDisponibles } = useConexionesRedes(tenantRedes.tenantType, redesHabilitado);
   const [optIn, setOptIn] = useState({ acepta: false, telefono: '' });
   useEffect(() => {
@@ -398,7 +399,10 @@ export default function DetalleEventoScreen() {
       // Los destinatarios no se quedan en el dispositivo una vez creado el pago.
       await borrarPendingCompra();
 
+      // Spec 219 — se guarda antes de abrir la pasarela, para reabrirla desde «Pago pendiente».
+      // En web sin `await`: el navegador puede bloquear un `window.open` que va después.
       if (Platform.OS === 'web') {
+        void guardarCheckout(pago.ticketId, pago.checkoutUrl);
         window.open(pago.checkoutUrl, '_blank');
 
         navigation.replace('ConfirmacionCompra', {
@@ -408,6 +412,8 @@ export default function DetalleEventoScreen() {
         });
         return;
       }
+
+      await guardarCheckout(pago.ticketId, pago.checkoutUrl);
 
       // Nativo: `window` no tiene `open`. openAuthSessionAsync espera a que el
       // navegador vuelva por appall://compra y lo cierra solo.
@@ -784,7 +790,7 @@ export default function DetalleEventoScreen() {
                 <Text style={styles.textoBotonGestion}>👥 Equipo</Text>
               </TouchableOpacity>
             )}
-            {/* Spec 157 — solo con Pro y las redes encendidas: sin Pro sería un botón que
+            {/* Spec 157 — solo con el módulo Redes y las redes encendidas: sin él sería un botón que
                 no lleva a nada que se pueda hacer en la app. */}
             {redesHabilitado && redesDisponibles.length > 0 && (
               <TouchableOpacity

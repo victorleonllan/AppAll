@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
+import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import { useAuth } from '../context/AuthContext';
+import { useVenues } from '../context/VenuesContext';
 import {
   useAvisoWhatsApp, SEGMENTOS_BROADCAST, SEGMENTO_BROADCAST_DEFAULT, SegmentoBroadcast,
 } from '../hooks/useAvisoWhatsApp';
@@ -20,15 +23,48 @@ const personas = (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
 export default function AvisarWhatsApp({ eventoId, tenant }: Props) {
   const styles = useEstilos(crearEstilos);
   const aviso = useAvisoWhatsApp({ eventoId, tenant, habilitado: true });
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const { user, role } = useAuth();
+  const { allVenues } = useVenues();
   const [abierto, setAbierto] = useState(false);
   const [segmento, setSegmento] = useState<SegmentoBroadcast>(SEGMENTO_BROADCAST_DEFAULT);
   const [errorModal, setErrorModal] = useState<string | null>(null);
   const [resultado, setResultado] = useState<{ texto: string; tono: 'ok' | 'info' } | null>(null);
 
-  // La app no vende Pro (spec 154): ni enlace ni botón, solo el aviso.
+  // Spec 215 — la pestaña del módulo solo existe para la cuenta del tenant: a cualquier
+  // otra sesión el enlace no la llevaría a nada.
+  const esLaCuenta =
+    !!user &&
+    (tenant.tipo === 'venue'
+      ? role === 'local' && allVenues.some((v) => v.id === tenant.id && v.ownerId === user.id)
+      : role === 'musician' && tenant.id === user.id);
+
+  const verProWhatsApp = () =>
+    navigation.getParent()?.navigate(tenant.tipo === 'venue' ? 'Mi Local' : 'Mi Perfil', {
+      screen: 'ModuloPro',
+      params: { modulo: 'whatsapp', tipo: tenant.tipo },
+      initial: false,
+    });
+
+  // La pestaña del módulo informa, no vende (spec 154): ni precio ni compra.
   if (!aviso.tienePro) {
-    return <Text style={styles.sinPro}>Avisar por WhatsApp a tu público es parte de Sonópolis Pro.</Text>;
+    return (
+      <View style={styles.bloque}>
+        <Text style={styles.sinModulo}>Avisar por WhatsApp a tu público es parte de Sonópolis Pro WhatsApp.</Text>
+        {esLaCuenta && (
+          <TouchableOpacity style={styles.botonGestion} onPress={verProWhatsApp}>
+            <Text style={styles.textoBotonGestion}>Ver Pro WhatsApp</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
   }
+
+  const botonProgramar = esLaCuenta && (
+    <TouchableOpacity style={styles.botonGestion} onPress={verProWhatsApp}>
+      <Text style={styles.textoBotonGestion}>Programar</Text>
+    </TouchableOpacity>
+  );
 
   const textoResultado = resultado && (
     <Text style={resultado.tono === 'ok' ? styles.resultadoOk : styles.resultadoInfo}>{resultado.texto}</Text>
@@ -39,8 +75,11 @@ export default function AvisarWhatsApp({ eventoId, tenant }: Props) {
     const fecha = formatearFechaEs(separarFechaHora(aviso.ultimoEnvioAt).fechaISO);
     return (
       <View style={styles.bloque}>
-        <View style={[styles.botonGestion, styles.botonDeshabilitado]}>
-          <Text style={styles.textoBotonGestion}>💬 Avisado el {fecha}</Text>
+        <View style={styles.fila}>
+          <View style={[styles.botonGestion, styles.botonDeshabilitado]}>
+            <Text style={styles.textoBotonGestion}>💬 Avisado el {fecha}</Text>
+          </View>
+          {botonProgramar}
         </View>
         {textoResultado}
       </View>
@@ -81,13 +120,16 @@ export default function AvisarWhatsApp({ eventoId, tenant }: Props) {
 
   return (
     <View style={styles.bloque}>
-      <TouchableOpacity
-        style={[styles.botonGestion, aviso.cargando && styles.botonDeshabilitado]}
-        onPress={abrir}
-        disabled={aviso.cargando}
-      >
-        <Text style={styles.textoBotonGestion}>💬 Avisar por WhatsApp</Text>
-      </TouchableOpacity>
+      <View style={styles.fila}>
+        <TouchableOpacity
+          style={[styles.botonGestion, aviso.cargando && styles.botonDeshabilitado]}
+          onPress={abrir}
+          disabled={aviso.cargando}
+        >
+          <Text style={styles.textoBotonGestion}>💬 Avisar por WhatsApp</Text>
+        </TouchableOpacity>
+        {botonProgramar}
+      </View>
       {textoResultado}
 
       <Modal visible={abierto} transparent animationType="fade" onRequestClose={() => setAbierto(false)}>
@@ -146,7 +188,8 @@ export default function AvisarWhatsApp({ eventoId, tenant }: Props) {
 
 const crearEstilos = (c: Paleta) => StyleSheet.create({
   bloque: { marginTop: spacing.sm, gap: spacing.xs, alignItems: 'flex-start' },
-  sinPro: { marginTop: spacing.sm, fontSize: fontSize.sm, color: c.secondary },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  sinModulo: { fontSize: fontSize.sm, color: c.secondary },
   // Mismo estilo que botonGestion de DetalleEventoScreen.
   botonGestion: {
     backgroundColor: c.accentLight,

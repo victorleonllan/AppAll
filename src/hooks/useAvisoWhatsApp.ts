@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { ErrorApiWeb, llamarApiWeb } from '../lib/apiWeb';
-import { esPro } from '../lib/pro';
+import { tieneModulo } from '../lib/modulosPro';
 import type { TenantCrm } from './useTenantCrm';
 import { contarPorSegmento } from './useContactosCrm';
 import { mensajeApiWeb } from './useCorreoCrm';
@@ -39,7 +39,7 @@ export function useAvisoWhatsApp(p: { eventoId: string | null; tenant: TenantCrm
 } {
   const { eventoId, tenant, habilitado } = p;
   const activo = habilitado && Boolean(tenant) && Boolean(eventoId);
-  const tienePro = activo && esPro(tenant);
+  const tienePro = activo && tieneModulo(tenant, 'whatsapp');
   const tenantTipo = tenant?.tipo;
   const tenantId = tenant?.id;
 

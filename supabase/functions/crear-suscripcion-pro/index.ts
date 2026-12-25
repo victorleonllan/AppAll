@@ -9,6 +9,9 @@ import { cuentaMP } from '../_shared/cuentasMP.ts';
 // Spec 112 — con `propio: true` lo pide la cuenta dueña del local o banda desde su
 // panel: el código sale de `pro_crear_mi_codigo` (spec 111) con el precio de la
 // base, y el link de pago vuelve directo en la respuesta.
+//
+// Spec W-369 — con `modulo` (solo junto a `propio`) se cobra un módulo de Pro en
+// vez del Pro completo: el código sale de `pro_crear_mi_codigo_modulo` (W-368).
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -40,6 +43,13 @@ interface CodigoPro {
   init_point?: string | null;
 }
 
+// Spec W-369. Los módulos que se cobran, con el nombre que se lee en Mercado Pago.
+const MODULOS = new Map([
+  ['mailing', 'Mailing'],
+  ['whatsapp', 'WhatsApp'],
+  ['redes', 'Redes sociales'],
+]);
+
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), {
     status,
@@ -68,7 +78,14 @@ serve(async (req) => {
   let sinPlan: string | null = null;
 
   try {
-    const { tenant_type, tenant_id, monto, propio } = await req.json();
+    const { tenant_type, tenant_id, monto, propio, modulo } = await req.json();
+
+    // Spec W-369 — se rechaza antes de crear nada. Un `modulo` mal escrito no puede
+    // terminar cobrando el Pro completo.
+    const conModulo = modulo !== undefined && modulo !== null;
+    if (conModulo && (propio !== true || !MODULOS.has(modulo))) {
+      return json({ error: 'módulo inválido' }, 400);
+    }
 
     // 1. El permiso lo decide Postgres (spec 110, `admin_crear_codigo_pro`), no
     // esta función: el RPC corre con la sesión del que llama y rechaza a quien no
@@ -79,8 +96,12 @@ serve(async (req) => {
 
     // Spec 112 — un flag explícito y no "sin monto = propio": un admin que olvida
     // el monto no debe terminar creando un código a precio de lista sin enterarse.
-    const rpc = propio === true ? 'pro_crear_mi_codigo' : 'admin_crear_codigo_pro';
-    const args = propio === true
+    const rpc = conModulo
+      ? 'pro_crear_mi_codigo_modulo'
+      : propio === true ? 'pro_crear_mi_codigo' : 'admin_crear_codigo_pro';
+    const args = conModulo
+      ? { p_tenant_type: tenant_type, p_tenant_id: tenant_id, p_modulo: modulo }
+      : propio === true
       ? { p_tenant_type: tenant_type, p_tenant_id: tenant_id }
       : { p_tenant_type: tenant_type, p_tenant_id: tenant_id, p_monto: monto };
 
@@ -120,7 +141,9 @@ serve(async (req) => {
 
     // 3. Sin `free_trial`: el primer cobro es el día que se suscribe.
     const plan = {
-      reason: `Sonópolis Pro — ${codigo.nombre}`,
+      reason: conModulo
+        ? `Sonópolis Pro ${MODULOS.get(modulo)} — ${codigo.nombre}`
+        : `Sonópolis Pro — ${codigo.nombre}`,
       external_reference: codigo.codigo,
       auto_recurring: {
         frequency: 1,

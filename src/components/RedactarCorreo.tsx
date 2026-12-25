@@ -7,6 +7,9 @@
 // lo que dice el correo; solo faltan el logo, los colores y la tipografía.
 //
 // Se monta para cualquier tenant: `/api/crm/correo` ya no exige Pro (W-276 de la web).
+//
+// Spec 214 — el cupo se ve antes de mandar (`CupoCorreo` y `planDeEnvio`). Sin `cupo` en la
+// respuesta (web sin la migración) se ve como antes.
 
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
@@ -14,6 +17,8 @@ import { useCorreoCrm, MAX_ASUNTO_CORREO, MAX_CUERPO_CORREO, MOTIVOS_CORREO } fr
 import type { SegmentoCorreo } from '../hooks/useCorreoCrm';
 import type { TipoTenant } from '../hooks/useTenantCrm';
 import { confirmar } from '../lib/confirm';
+import { planDeEnvio } from '../lib/correoCupo';
+import CupoCorreo from './modulos/CupoCorreo';
 import { formatearFechaEs, separarFechaHora } from '../lib/fecha';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
 import { useEstilos } from '../hooks/useEstilos';
@@ -21,6 +26,7 @@ import { useEstilos } from '../hooks/useEstilos';
 interface Props {
   tipo: TipoTenant;
   nombreTenant: string;
+  onVerMailing?: () => void; // spec 214: sin él no se dibuja «Ver Pro Mailing»
 }
 
 const LISTAS: { value: SegmentoCorreo; label: string }[] = [
@@ -47,9 +53,9 @@ function fechaYHora(iso: string): { fecha: string; hora: string } {
   return { fecha: fechaISO ? formatearFechaEs(fechaISO) : '', hora: horaISO };
 }
 
-export default function RedactarCorreo({ tipo, nombreTenant }: Props) {
+export default function RedactarCorreo({ tipo, nombreTenant, onVerMailing }: Props) {
   const styles = useEstilos(crearEstilos);
-  const { estado, cargando, error, enviando, enviar } = useCorreoCrm(tipo);
+  const { estado, cargando, error, enviando, enviar, cancelarCola, cancelandoCola } = useCorreoCrm(tipo);
   const [lista, setLista] = useState<SegmentoCorreo | null>(null);
   const [asunto, setAsunto] = useState(`Gracias por estar, de parte de ${nombreTenant}`);
   const [cuerpo, setCuerpo] = useState(
@@ -80,37 +86,54 @@ export default function RedactarCorreo({ tipo, nombreTenant }: Props) {
 
   const proximoEnvio = estado?.proximoEnvio ?? null;
   const ultimoEnvio = estado?.ultimoEnvio ?? null;
+  const cupo = estado?.cupo ?? null;
+  const cola = estado?.cola ?? null;
+  const plan = planDeEnvio({ cupo, cola, destinatarios });
   const puedeEnviar =
     !cargando && !error && lista !== null && destinatarios > 0 && Boolean(asunto.trim()) &&
-    Boolean(cuerpo.trim()) && !proximoEnvio && !enviando;
+    Boolean(cuerpo.trim()) && !proximoEnvio && !cola && !plan.bloqueo && !enviando;
 
   const alEnviar = () => {
     if (!puedeEnviar || !lista) return;
     confirmar(
       {
         title: '¿Mandar este correo?',
-        message: `Vas a mandar «${asunto}» a ${personas(destinatarios)} (${etiquetaLista}). No se puede deshacer.`,
+        message: `Vas a mandar «${asunto}» a ${personas(destinatarios)} (${etiquetaLista}). ${
+          plan.partido ? `${plan.partido}. ` : ''
+        }No se puede deshacer.`,
         confirmText: 'Mandar',
       },
       async () => {
         setResultado(null);
         const r = await enviar({ segmento: lista, asunto, cuerpo });
-        setResultado(
-          r.ok
-            ? { ok: true, texto: `Correo enviado a ${personas(r.enviados)}.${textoMuro(r.enMuro)}` }
-            : { ok: false, texto: r.mensaje }
-        );
+        if (!r.ok) {
+          setResultado({ ok: false, texto: r.mensaje });
+          return;
+        }
+        const enCola = r.enCola && r.enCola > 0 ? ` Faltan ${r.enCola}: salen solos en los próximos días.` : '';
+        setResultado({ ok: true, texto: `Correo enviado a ${personas(r.enviados)}.${enCola}${textoMuro(r.enMuro)}` });
       }
     );
   };
 
-  let lineaEstado = 'Puedes mandar un correo cada 24 horas.';
-  if (proximoEnvio) {
-    const { fecha, hora } = fechaYHora(proximoEnvio);
-    lineaEstado = `Puedes volver a escribir el ${fecha} a las ${hora}. Un correo cada 24 horas cuida que tus correos no terminen en spam.`;
-  } else if (ultimoEnvio) {
-    const { fecha } = fechaYHora(ultimoEnvio.createdAt);
-    lineaEstado = `Último envío: ${fecha}, a ${ultimoEnvio.destinatarios} personas.`;
+  const alCancelarCola = async () => {
+    setResultado(null);
+    const r = await cancelarCola();
+    setResultado({ ok: r.ok, texto: r.mensaje });
+  };
+
+  const textoUltimoEnvio = ultimoEnvio
+    ? `Último envío: ${fechaYHora(ultimoEnvio.createdAt).fecha}, a ${ultimoEnvio.destinatarios} personas.`
+    : null;
+  // La espera de 24 horas es solo del plan gratis: con mailing queda el último envío.
+  let lineaEstado = textoUltimoEnvio;
+  if (!plan.mailing) {
+    if (proximoEnvio) {
+      const { fecha, hora } = fechaYHora(proximoEnvio);
+      lineaEstado = `Puedes volver a escribir el ${fecha} a las ${hora}. Un correo cada 24 horas cuida que tus correos no terminen en spam.`;
+    } else if (!textoUltimoEnvio) {
+      lineaEstado = 'Puedes mandar un correo cada 24 horas.';
+    }
   }
 
   return (
@@ -138,6 +161,8 @@ export default function RedactarCorreo({ tipo, nombreTenant }: Props) {
           );
         })}
       </View>
+
+      <CupoCorreo cupo={cupo} cola={cola} cancelando={cancelandoCola} onCancelarCola={alCancelarCola} />
 
       <View style={styles.pestanas}>
         <TouchableOpacity
@@ -211,6 +236,13 @@ export default function RedactarCorreo({ tipo, nombreTenant }: Props) {
       <Text style={styles.aviso}>
         Este correo también se publica en tu muro: lo ve cualquiera que entre a tu perfil público en Sonópolis.
       </Text>
+      {plan.bloqueo && <Text style={styles.avisoCupo}>{plan.bloqueo}</Text>}
+      {plan.bloqueo && !plan.mailing && onVerMailing && (
+        <TouchableOpacity onPress={onVerMailing} accessibilityRole="button">
+          <Text style={styles.enlace}>Ver Pro Mailing</Text>
+        </TouchableOpacity>
+      )}
+      {plan.partido && <Text style={styles.avisoCupo}>{plan.partido}.</Text>}
       <TouchableOpacity
         style={[styles.botonEnviar, !puedeEnviar && styles.botonDeshabilitado]}
         onPress={alEnviar}
@@ -219,7 +251,7 @@ export default function RedactarCorreo({ tipo, nombreTenant }: Props) {
         <Text style={styles.botonEnviarTexto}>{enviando ? 'Enviando…' : `Enviar a ${personas(destinatarios)}`}</Text>
       </TouchableOpacity>
       {resultado && <Text style={resultado.ok ? styles.exito : styles.error}>{resultado.texto}</Text>}
-      <Text style={styles.ayuda}>{lineaEstado}</Text>
+      {lineaEstado && <Text style={styles.ayuda}>{lineaEstado}</Text>}
     </View>
   );
 }
@@ -291,6 +323,8 @@ const crearEstilos = (c: Paleta) => StyleSheet.create({
     marginTop: spacing.md,
   },
   aviso: { fontSize: fontSize.xs, color: c.secondary, marginTop: spacing.md },
+  avisoCupo: { fontSize: fontSize.sm, fontWeight: 'bold', color: c.primary, marginTop: spacing.sm },
+  enlace: { fontSize: fontSize.sm, fontWeight: 'bold', color: c.accent, marginTop: spacing.xs },
   botonDeshabilitado: { opacity: 0.5 },
   botonEnviarTexto: { color: c.onAccent, fontWeight: 'bold', fontSize: fontSize.sm },
 });

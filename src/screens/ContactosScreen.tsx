@@ -3,8 +3,11 @@
 // el resumen, la búsqueda, los filtros y la lista agrupada.
 //
 // Spec 184 — los contactos y el correo son gratis (W-277 de la web): la pantalla es la
-// misma para todos. Sin Pro la lista llega sin teléfonos (`ocultarWhatsapp`, spec 183), en
-// vez del número dice «WhatsApp: con Sonópolis Pro» y aparece la tarjeta de Pro.
+// misma para todos.
+//
+// Spec 214 — los números los ve quien tiene el módulo WhatsApp (el Pro anterior lo abre).
+// Sin él la lista llega sin teléfonos (`ocultarWhatsapp`, spec 183), en vez del número dice
+// «Con Pro WhatsApp», que abre el módulo, y la tarjeta de Pro aparece si falta algún módulo.
 //
 // Una sola pantalla para MiLocalStack y MusicoStack, como `Escaner` (spec 041): lo que
 // cambia es el tenant (`route.params.tipo`), no el código.
@@ -22,7 +25,8 @@ import {
   Platform,
   StyleSheet,
 } from 'react-native';
-import { useRoute, RouteProp } from '@react-navigation/native';
+import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTenantPropio, TipoTenant } from '../hooks/useTenantCrm';
 import {
   useContactosCrm,
@@ -38,6 +42,7 @@ import RedactarCorreo from '../components/RedactarCorreo';
 import TarjetaPro from '../components/TarjetaPro';
 import { useMiSuscripcionPro } from '../hooks/useMiSuscripcionPro';
 import { esPro } from '../lib/pro';
+import { ClaveModulo, MODULOS_PRO, tieneModulo } from '../lib/modulosPro';
 import { formatearMonto } from '../lib/precio';
 import { formatearFechaEs, separarFechaHora } from '../lib/fecha';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
@@ -45,6 +50,7 @@ import { useTema } from '../context/TemaContext';
 import { useEstilos } from '../hooks/useEstilos';
 
 type ContactosRoute = RouteProp<{ Contactos: { tipo: TipoTenant } }, 'Contactos'>;
+type ContactosNav = NativeStackNavigationProp<{ ModuloPro: { modulo: ClaveModulo; tipo: TipoTenant } }>;
 
 const FILTROS: { value: FiltroContactos; label: string }[] = [
   { value: 'todos', label: 'Todos' },
@@ -72,19 +78,21 @@ function AvisoSinWhatsapp() {
   );
 }
 
-// Spec 184 — `verWhatsapp` es `esPro(tenant)`. Sin Pro el contacto llega sin `telefono`
+// Spec 214 — `verWhatsapp` es el módulo WhatsApp. Sin él el contacto llega sin `telefono`
 // (`ocultarWhatsapp`), así que lo que dice si dejó su número es `aceptaWhatsapp`.
-function TarjetaContacto({ c, verWhatsapp }: { c: ContactoCrm; verWhatsapp: boolean }) {
+function TarjetaContacto({
+  c,
+  verWhatsapp,
+  onVerWhatsapp,
+}: {
+  c: ContactoCrm;
+  verWhatsapp: boolean;
+  onVerWhatsapp: () => void;
+}) {
   const styles = useEstilos(crearEstilos);
   const fechaISO = separarFechaHora(c.primerContacto).fechaISO;
   const dejoWhatsappOculto = !verWhatsapp && c.aceptaWhatsapp;
-  const lineaWhatsapp = verWhatsapp
-    ? c.telefono
-      ? `WhatsApp: ${c.telefono}`
-      : 'Sin WhatsApp'
-    : c.aceptaWhatsapp
-      ? 'WhatsApp: con Sonópolis Pro'
-      : 'Sin WhatsApp';
+  const lineaWhatsapp = verWhatsapp && c.telefono ? `WhatsApp: ${c.telefono}` : 'Sin WhatsApp';
   return (
     <View style={styles.contacto}>
       {!c.email && !c.telefono ? (
@@ -94,7 +102,13 @@ function TarjetaContacto({ c, verWhatsapp }: { c: ContactoCrm; verWhatsapp: bool
       ) : c.email ? (
         <Text style={styles.contactoEmail}>{c.email}</Text>
       ) : null}
-      <Text style={styles.contactoLinea}>{lineaWhatsapp}</Text>
+      {dejoWhatsappOculto ? (
+        <TouchableOpacity onPress={onVerWhatsapp} accessibilityRole="button">
+          <Text style={styles.enlaceWhatsapp}>Con Pro WhatsApp</Text>
+        </TouchableOpacity>
+      ) : (
+        <Text style={styles.contactoLinea}>{lineaWhatsapp}</Text>
+      )}
       <View style={styles.insignias}>
         {c.origenes.map((o) => (
           <View key={o} style={[styles.insignia, o === 'comprador' && styles.insigniaComprador]}>
@@ -114,6 +128,7 @@ function TarjetaContacto({ c, verWhatsapp }: { c: ContactoCrm; verWhatsapp: bool
 
 export default function ContactosScreen() {
   const route = useRoute<ContactosRoute>();
+  const navigation = useNavigation<ContactosNav>();
   const { colores } = useTema();
   const styles = useEstilos(crearEstilos);
   const { tipo } = route.params;
@@ -158,10 +173,13 @@ export default function ContactosScreen() {
     );
   }
 
-  // 4. Spec 184 — la pantalla es la misma con y sin Pro. Sin Pro la lista va sin teléfonos;
-  // el resumen sale de `contactos` original para que «Con WhatsApp» cuente bien.
-  const pro = esPro(tenant);
-  const lista = pro ? contactos : ocultarWhatsapp(contactos);
+  // 4. Spec 184 — la pantalla es la misma para todos. Sin el módulo WhatsApp la lista va sin
+  // teléfonos; el resumen sale de `contactos` original para que «Con WhatsApp» cuente bien.
+  const proAnterior = esPro(tenant);
+  const verWhatsapp = tieneModulo(tenant, 'whatsapp');
+  const faltaModulo = MODULOS_PRO.some((m) => !tieneModulo(tenant, m.clave));
+  const verModulo = (modulo: ClaveModulo) => navigation.navigate('ModuloPro', { modulo, tipo });
+  const lista = verWhatsapp ? contactos : ocultarWhatsapp(contactos);
   const resumen = resumirContactos(contactos);
   const sections = agruparContactos(filtrarContactos(lista, filtro, busqueda)).map((g) => ({
     title: g.titulo,
@@ -173,9 +191,9 @@ export default function ContactosScreen() {
   const encabezado = (
     <View>
       {/* Spec 169 — solo con suscripción; con Pro regalado por el admin, como antes.
-          Sin onVerContactos: ya está en Contactos. Con `pro`: sin Pro vigente esta tarjeta
-          diría lo mismo que la de más abajo (addenda del spec 184). */}
-      {pro && suscripcion && (
+          Sin onVerContactos: ya está en Contactos. Con `proAnterior`: sin Pro vigente esta
+          tarjeta diría lo mismo que la de más abajo (addenda del spec 184). */}
+      {proAnterior && suscripcion && (
         <View style={styles.tarjetaPro}>
           <TarjetaPro
             tenant={tenant}
@@ -187,12 +205,17 @@ export default function ContactosScreen() {
         </View>
       )}
 
-      <RedactarCorreo tipo={tipo} nombreTenant={tenant.nombre} />
+      <RedactarCorreo tipo={tipo} nombreTenant={tenant.nombre} onVerMailing={() => verModulo('mailing')} />
 
-      {/* Spec 184 — sin Pro, la tarjeta que cuenta qué suma Pro (WhatsApp). */}
-      {!pro && (
+      {/* Spec 214 — si falta algún módulo, la tarjeta con los tres y su candado. */}
+      {faltaModulo && (
         <View style={styles.tarjetaPro}>
-          <TarjetaPro tenant={tenant} etiqueta={etiqueta} />
+          <TarjetaPro
+            tenant={tenant}
+            etiqueta={etiqueta}
+            modulosActivos={tenant.modulosPro}
+            onVerModulo={verModulo}
+          />
         </View>
       )}
 
@@ -217,7 +240,7 @@ export default function ContactosScreen() {
         style={styles.buscador}
         value={busqueda}
         onChangeText={setBusqueda}
-        placeholder={pro ? 'Buscar por email o teléfono' : 'Buscar por email'}
+        placeholder={verWhatsapp ? 'Buscar por email o teléfono' : 'Buscar por email'}
         placeholderTextColor={colores.muted}
         autoCapitalize="none"
         autoCorrect={false}
@@ -261,7 +284,9 @@ export default function ContactosScreen() {
       <SectionList
         sections={sections}
         keyExtractor={(c) => c.clave}
-        renderItem={({ item }) => <TarjetaContacto c={item} verWhatsapp={pro} />}
+        renderItem={({ item }) => (
+          <TarjetaContacto c={item} verWhatsapp={verWhatsapp} onVerWhatsapp={() => verModulo('whatsapp')} />
+        )}
         renderSectionHeader={({ section }) => (
           <Text style={styles.seccion}>
             {section.title.toUpperCase()} · {section.data.length}
@@ -353,6 +378,7 @@ const crearEstilos = (c: Paleta) => StyleSheet.create({
   contactoEmail: { fontSize: 14, fontWeight: '600', color: c.primary },
   sinDatos: { fontSize: fontSize.sm, fontStyle: 'italic', color: c.secondary },
   contactoLinea: { fontSize: fontSize.sm, color: c.secondary },
+  enlaceWhatsapp: { fontSize: fontSize.sm, fontWeight: 'bold', color: c.accent },
   insignias: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   insignia: {
     backgroundColor: c.accentLight,

@@ -25,7 +25,11 @@ import AccionesEvento from '../components/AccionesEvento';
 import InvitarBandasDelEvento from '../components/InvitarBandasDelEvento';
 import InvitarLocalDelEvento from '../components/InvitarLocalDelEvento';
 import AvisoEdicionAdmin from '../components/AvisoEdicionAdmin';
-import BandasYLocalAdmin from '../components/BandasYLocalAdmin';
+import BandasYLocal from '../components/BandasYLocal';
+import UbicacionLocal from '../components/UbicacionLocal';
+import { puedeEditarComoDueno } from '../lib/edicionAdmin';
+import { puntoDeVenue } from '../lib/ubicacion';
+import { puedeCambiarLocal } from '../lib/localDelEvento';
 import { PAIS_POR_DEFECTO, etiquetaPais } from '../constants/paises';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
 import { useEstilos } from '../hooks/useEstilos';
@@ -35,9 +39,9 @@ const MAX_DESCRIPCION = 900;
 
 /**
  * Spec 034 — formulario igual al de CrearEventoScreen pero precargado y sin
- * selector de venue/artista: cambiar venueId o artistId reabre la pregunta de
- * a quién agregar al equipo, que events_claim_owner_trg solo resuelve en el
- * INSERT. Está fuera de alcance a propósito.
+ * selector de venue/artista: cambiar venueId o artistId cambia quién está en el
+ * equipo, y eso no se hace con el UPDATE del formulario. Las bandas y el local se
+ * cambian en el bloque `BandasYLocal` (spec 221), con sus propias funciones.
  *
  * Spec 136 — corrige además fecha exacta (`comienza_at`), país, descripción,
  * tipo de precio y preventas, flyer y, solo para el owner, los datos para el
@@ -65,7 +69,7 @@ export default function EditarEventoScreen() {
   const permisos = useEventoPermisos(eventoId);
   const { esOwner } = permisos;
   const { user, role } = useAuth();
-  const { allVenues } = useVenues();
+  const { allVenues, guardarUbicacionLocal } = useVenues();
 
   const evento = eventos.find((e) => e.id === eventoId);
   const inicial = separarFechaHora(evento?.comienzaAt);
@@ -116,6 +120,13 @@ export default function EditarEventoScreen() {
       });
     return () => { cancelado = true; };
   }, [eventoId, esOwner]);
+
+  // Spec 222 — cambiar el local puede cambiar el país del evento (W-365). Sin esto,
+  // «Guardar cambios» lo devolvería al país anterior.
+  const venueIdActual = evento?.venueId;
+  useEffect(() => {
+    if (evento?.pais) setPais(evento.pais);
+  }, [venueIdActual]);
 
   const eventoIdCargado = evento?.id;
   useEffect(() => {
@@ -207,14 +218,47 @@ export default function EditarEventoScreen() {
           }
         />
       )}
-      {permisos.esAdmin && (
-        <BandasYLocalAdmin
+      {permisos.puedeEditar && user && (
+        <BandasYLocal
           eventoId={evento.id}
+          userId={user.id}
+          admin={permisos.esAdmin}
+          puedeCambiarLocal={puedeCambiarLocal({ rol: permisos.rol, admin: permisos.esAdmin })}
+          esOwner={esOwner}
           local={evento.venueId ? { id: evento.venueId, nombre: evento.venueName } : null}
           onCambio={refresh}
           // Sin esto, guardar el formulario pisaría el nombre nuevo con el viejo.
           onCambioPrincipal={setArtista}
         />
+      )}
+
+      {/* Spec 223 — el pin se guarda solo, sin pasar por «Guardar cambios». Lo mueve el dueño
+          del local (también el músico que lo registró) o el admin; la base lo vuelve a decidir. */}
+      {permisos.puedeEditar && local && (
+        <View style={[styles.card, styles.cardDonde]}>
+          <Text style={styles.titulo}>Dónde</Text>
+          <Text style={styles.inputTexto}>{local.name}</Text>
+          <Text style={styles.ayuda}>
+            {[local.address, local.comuna].filter(Boolean).join(', ') || 'Sin dirección escrita'}
+          </Text>
+          <UbicacionLocal
+            key={local.id}
+            direccion={local.address ?? ''}
+            comuna={local.comuna}
+            pais={local.pais}
+            nombre={local.name}
+            tipo={local.type}
+            valor={puntoDeVenue(local)}
+            puedeMover={puedeEditarComoDueno({ userId: user?.id, duenoId: local.ownerId, esAdmin: permisos.esAdmin })}
+            modo="editar"
+            onConfirmar={async (p) => {
+              if (p) await guardarUbicacionLocal(local.id, p);
+            }}
+          />
+          <Text style={[styles.ayuda, styles.notaDonde]}>
+            La dirección escrita se cambia en el perfil del local, no aquí.
+          </Text>
+        </View>
       )}
 
       <View style={styles.card}>
@@ -358,10 +402,6 @@ export default function EditarEventoScreen() {
           </>
         )}
 
-        <Text style={styles.aviso}>
-          El local ({evento.venueName}) y el artista vinculado no se pueden cambiar desde acá.
-        </Text>
-
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <TouchableOpacity
@@ -401,6 +441,8 @@ const crearEstilos = (c: Paleta) => StyleSheet.create({
     borderRadius: borderRadius.lg,
     padding: spacing.lg,
   },
+  cardDonde: { marginBottom: spacing.md },
+  notaDonde: { marginTop: spacing.sm },
   titulo: {
     fontSize: fontSize.lg,
     fontWeight: 'bold',

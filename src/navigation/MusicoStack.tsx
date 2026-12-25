@@ -14,6 +14,8 @@ import CobrarEventoScreen from '../screens/CobrarEventoScreen';
 import ContactosScreen from '../screens/ContactosScreen';
 import RedesScreen from '../screens/RedesScreen';
 import PublicarRedesScreen from '../screens/PublicarRedesScreen';
+import ModuloProScreen from '../screens/ModuloProScreen';
+import { ClaveModulo, moduloPorClave } from '../lib/modulosPro';
 import type { TipoTenant } from '../hooks/useTenantCrm';
 import { pantallasAdmin, AdminParamList } from './pantallasAdmin';
 import { fontSize } from '../theme';
@@ -38,6 +40,7 @@ export type MusicoStackParamList = {
   Contactos: { tipo: TipoTenant };
   Redes: undefined;
   PublicarRedes: { eventoId?: string } | undefined;
+  ModuloPro: { modulo: ClaveModulo; tipo: TipoTenant };
 } & AdminParamList;
 
 const Stack = createNativeStackNavigator<MusicoStackParamList>();
@@ -108,6 +111,12 @@ export default function MusicoStack() {
       {/* Spec 157 — igual que Contactos: el tenant sale de useTenantRedes, no de la ruta. */}
       <Stack.Screen name="Redes" component={RedesScreen} options={{ title: 'Redes' }} />
       <Stack.Screen name="PublicarRedes" component={PublicarRedesScreen} options={{ title: 'Publicar en redes' }} />
+      {/* Spec 212 — un módulo de Pro: qué trae y, si está activo, su herramienta. */}
+      <Stack.Screen
+        name="ModuloPro"
+        component={ModuloProScreen}
+        options={({ route }) => ({ title: moduloPorClave(route.params.modulo)?.corto ?? 'Sonópolis Pro' })}
+      />
       {/* Spec 158 — el back office: admin es una fila en platform_admins, no un rol. */}
       {pantallasAdmin(Stack)}
     </Stack.Navigator>
