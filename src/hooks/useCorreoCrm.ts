@@ -1,13 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ErrorApiWeb, llamarApiWeb } from '../lib/apiWeb';
+import { supabase } from '../lib/supabase';
 import type { TipoTenant } from './useTenantCrm';
 
 export type SegmentoCorreo = 'compradores' | 'seguidores' | 'ambos';
+
+export interface CupoCorreo {
+  plan: 'gratis' | 'mailing';
+  diario: number | null;
+  mensual: number | null;
+  usadosHoy: number;
+  usadosMes: number;
+  disponibles: number;
+  renuevaAt: string | null;
+}
+
+/** El correo que sigue saliendo en varios días (W-371). */
+export interface ColaCorreo {
+  id: string;
+  asunto: string;
+  enviados: number;
+  pendientes: number;
+}
 
 export interface EstadoCorreo {
   conteos: { compradores: number; seguidores: number };
   ultimoEnvio: { createdAt: string; destinatarios: number; segmento: SegmentoCorreo } | null;
   proximoEnvio: string | null;
+  // Spec 209 — opcionales a propósito: la web en producción todavía no los manda.
+  cupo?: CupoCorreo | null;
+  cola?: ColaCorreo | null;
 }
 
 export const MAX_ASUNTO_CORREO = 120;
@@ -38,18 +60,21 @@ export function mensajeApiWeb(e: unknown, respaldo: string): string {
 
 /**
  * Spec 149 — conteos y envío del correo del CRM vía `/api/crm/correo` de la web (W-249).
- * Con `tipo === null` no pide nada: la pantalla pasa `null` sin Pro, porque la ruta
- * responde 402 y pedirlo sería un error seguro.
+ * Con `tipo === null` no pide nada: todavía no se sabe de quién es el CRM. El correo no
+ * exige Pro (W-276); lo que frena es el cupo (spec 209).
  */
 export function useCorreoCrm(tipo: TipoTenant | null): {
   estado: EstadoCorreo | null; cargando: boolean; error: string | null; enviando: boolean;
   enviar: (p: { segmento: SegmentoCorreo; asunto: string; cuerpo: string }) =>
-    Promise<{ ok: true; enviados: number; enMuro?: boolean } | { ok: false; mensaje: string }>;
+    Promise<{ ok: true; enviados: number; enMuro?: boolean; enCola?: number } | { ok: false; mensaje: string }>;
+  cancelarCola: () => Promise<{ ok: boolean; mensaje: string }>;
+  cancelandoCola: boolean;
 } {
   const [estado, setEstado] = useState<EstadoCorreo | null>(null);
   const [cargando, setCargando] = useState(tipo !== null);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [cancelandoCola, setCancelandoCola] = useState(false);
 
   const pedirEstado = useCallback(
     () => llamarApiWeb<EstadoCorreo>(`/api/crm/correo?tenantType=${tipo}`),
@@ -81,6 +106,16 @@ export function useCorreoCrm(tipo: TipoTenant | null): {
     };
   }, [tipo, pedirEstado]);
 
+  // Después de mandar o cancelar, el cupo y la cola cambian. Si la lectura falla se
+  // queda lo que había: el servidor vuelve a comprobar todo en el siguiente envío.
+  const releer = useCallback(async () => {
+    try {
+      setEstado(await pedirEstado());
+    } catch (err) {
+      console.error('[useCorreoCrm] no se pudo releer el estado:', (err as any)?.message ?? err);
+    }
+  }, [pedirEstado]);
+
   const enviar = useCallback(
     async (p: { segmento: SegmentoCorreo; asunto: string; cuerpo: string }) => {
       if (tipo === null) return { ok: false as const, mensaje: 'No se pudo mandar el correo' };
@@ -88,7 +123,7 @@ export function useCorreoCrm(tipo: TipoTenant | null): {
       try {
         // `enMuro` (spec 186): desde W-279 la ruta dice si el correo quedó también en el
         // muro; una web que todavía no lo manda lo deja en `undefined`.
-        const data = await llamarApiWeb<{ enviados: number; enMuro?: boolean }>('/api/crm/correo', {
+        const data = await llamarApiWeb<{ enviados: number; enMuro?: boolean; enCola?: number }>('/api/crm/correo', {
           metodo: 'POST',
           cuerpo: { tenantType: tipo, segmento: p.segmento, asunto: p.asunto, cuerpo: p.cuerpo },
         });
@@ -99,28 +134,44 @@ export function useCorreoCrm(tipo: TipoTenant | null): {
             ? {
                 ...prev,
                 ultimoEnvio: { createdAt: ahora.toISOString(), destinatarios: data.enviados, segmento: p.segmento },
-                proximoEnvio: new Date(ahora.getTime() + ESPERA_ENTRE_ENVIOS_MS).toISOString(),
+                // La espera de 24 h es solo del plan gratis (W-371).
+                proximoEnvio:
+                  prev.cupo?.plan === 'mailing'
+                    ? null
+                    : new Date(ahora.getTime() + ESPERA_ENTRE_ENVIOS_MS).toISOString(),
               }
             : prev
         );
-        return { ok: true as const, enviados: data.enviados, enMuro: data.enMuro };
+        return { ok: true as const, enviados: data.enviados, enMuro: data.enMuro, enCola: data.enCola };
       } catch (e) {
-        // 429 (ya se mandó uno) o 502 (salió solo una parte, ya registrada): ErrorApiWeb
-        // pierde `proximoEnvio`, así que se vuelve a pedir el GET para traer el real.
-        if (e instanceof ErrorApiWeb && (e.status === 429 || e.status === 502)) {
-          try {
-            setEstado(await pedirEstado());
-          } catch (err) {
-            console.error('[useCorreoCrm] no se pudo releer el estado:', (err as any)?.message ?? err);
-          }
-        }
         return { ok: false as const, mensaje: mensajeApiWeb(e, 'No se pudo mandar el correo') };
       } finally {
+        // También tras un error: puede haber salido una parte (502) o faltar cupo (429),
+        // y ErrorApiWeb pierde el `cupo` y el `proximoEnvio` de la respuesta.
+        await releer();
         setEnviando(false);
       }
     },
-    [tipo, pedirEstado]
+    [tipo, releer]
   );
 
-  return { estado, cargando, error, enviando, enviar };
+  const cancelarCola = useCallback(async () => {
+    const id = estado?.cola?.id;
+    if (!id) return { ok: false, mensaje: 'Ese correo ya no se puede cancelar' };
+    setCancelandoCola(true);
+    try {
+      const { data, error: fallo } = await supabase.rpc('correo_cancelar_cola', { p_correo_id: id });
+      if (fallo) throw fallo;
+      return data
+        ? { ok: true, mensaje: 'Listo. Lo que faltaba ya no se manda.' }
+        : { ok: false, mensaje: 'Ese correo ya no se puede cancelar' };
+    } catch (e) {
+      return { ok: false, mensaje: (e as any)?.message ?? 'No se pudo cancelar el envío' };
+    } finally {
+      await releer();
+      setCancelandoCola(false);
+    }
+  }, [estado?.cola?.id, releer]);
+
+  return { estado, cargando, error, enviando, enviar, cancelarCola, cancelandoCola };
 }

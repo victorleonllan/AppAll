@@ -1,6 +1,6 @@
 # Spec 209 — Cupo de correo y envíos en varios días
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` limpio fuera de `supabase/functions` y 32 comprobaciones de `mensajeCupo`, `resumenCupo` y `planDeEnvio` contra el código de la web. El criterio 3 se revisó leyendo el código, sin ejecutar el hook. No está en producción.
 > Capa: LÓGICA. `src/hooks/useCorreoCrm.ts`, `src/lib/correoCupo.ts` (nuevo).
 > Depende de: spec 208.
 > Hermano en la web: `libs/correoCupo.js` (W-371), `components/RedactarCorreo.js` y `components/modulos/CupoCorreo.js` (W-375).

@@ -141,7 +141,7 @@
 | 206 | El admin edita músicos, fichas, locales y eventos con los formularios del dueño, y cambia bandas y local del evento. Requiere 197. Hermano de `w343`, `w352` y `w355` | Aplicado (28-nov-2026) — `tsc` limpio fuera de `supabase/functions` y export web sin errores. Sin probar en navegador, dispositivo ni contra la base (V 206-a a 206-e) |
 | 207 | La confirmación de compra muestra la entrada con su QR (`TalonEntrada`). Hermano de `w320` y `w322` | Aplicado (28-nov-2026) — tsc y build web limpios; pendiente V-207 en dispositivo |
 | 208 | Los tres módulos de Sonópolis Pro: catálogo, permiso por módulo y lectura. Hermano de `w370` | Aplicado en el repo (24-dic-2026) — `tsc` limpio fuera de `supabase/functions` y 34 comprobaciones de la regla contra la web. Sin probar contra una base ni en dispositivo. No está en producción |
-| 209 | Cupo de correo y envíos en varios días (lógica). Requiere 208. Hermano de `w371` y `w375` | Propuesto (24-dic-2026) |
+| 209 | Cupo de correo y envíos en varios días (lógica). Requiere 208. Hermano de `w371` y `w375` | Aplicado en el repo (24-dic-2026) — `tsc` limpio fuera de `supabase/functions` y 32 comprobaciones contra la web. El hook sin ejecutar ni probar en dispositivo. No está en producción |
 | 210 | Programar el aviso de WhatsApp de un evento (lógica). Requiere 208. Hermano de `w372` y `w375` | Propuesto (24-dic-2026) |
 | 211 | Administrar los módulos de Pro (lógica). Requiere 208. Hermano de `w370` y `w376` | Propuesto (24-dic-2026) |
 | 212 | Los tres módulos en el panel, con candado y su pantalla. Requiere 208. Hermano de `w373` y `w374` | Propuesto (24-dic-2026) |
