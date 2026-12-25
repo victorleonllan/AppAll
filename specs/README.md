@@ -140,6 +140,15 @@
 | 205 | Cartelera: shows por fecha, días con nombre y vacío que sugiere. Requiere 196. Hermano de `w313` | Aplicado (28-nov-2026) — `tsc` limpio fuera de `supabase/functions` y export web sin errores. Sin probar en dispositivo (V 205-a a 205-d) |
 | 206 | El admin edita músicos, fichas, locales y eventos con los formularios del dueño, y cambia bandas y local del evento. Requiere 197. Hermano de `w343`, `w352` y `w355` | Aplicado (28-nov-2026) — `tsc` limpio fuera de `supabase/functions` y export web sin errores. Sin probar en navegador, dispositivo ni contra la base (V 206-a a 206-e) |
 | 207 | La confirmación de compra muestra la entrada con su QR (`TalonEntrada`). Hermano de `w320` y `w322` | Aplicado (28-nov-2026) — tsc y build web limpios; pendiente V-207 en dispositivo |
+| 208 | Los tres módulos de Sonópolis Pro: catálogo, permiso por módulo y lectura. Hermano de `w370` | Propuesto (24-dic-2026) |
+| 209 | Cupo de correo y envíos en varios días (lógica). Requiere 208. Hermano de `w371` y `w375` | Propuesto (24-dic-2026) |
+| 210 | Programar el aviso de WhatsApp de un evento (lógica). Requiere 208. Hermano de `w372` y `w375` | Propuesto (24-dic-2026) |
+| 211 | Administrar los módulos de Pro (lógica). Requiere 208. Hermano de `w370` y `w376` | Propuesto (24-dic-2026) |
+| 212 | Los tres módulos en el panel, con candado y su pantalla. Requiere 208. Hermano de `w373` y `w374` | Propuesto (24-dic-2026) |
+| 213 | Programar el aviso de WhatsApp desde la app. Requiere 210 y 212. Hermano de `w375` | Propuesto (24-dic-2026) |
+| 214 | El correo muestra su cupo y los contactos miran el módulo WhatsApp. Requiere 208, 209 y 212. Hermano de `w374` y `w375` | Propuesto (24-dic-2026) |
+| 215 | Redes y la ficha del evento miran su módulo. Requiere 208 y 212. Hermano de `w374` | Propuesto (24-dic-2026) |
+| 216 | Administrar los módulos desde el admin de la app. Requiere 208 y 211. Hermano de `w376` | Propuesto (24-dic-2026) |
 | 028 | Correo transaccional por Resend (SMTP + plantillas + dominio propio) | Aplicado y confirmado (2026-08-11) — SMTP, límites, plantilla y remitente en `sonopolis.org` (verificado en Resend). El primero con `onboarding@resend.dev` cayó en spam; con dominio propio, confirmado que ya no |
 | 029 | Correo de confirmación de compra | Propuesto — depende del 028 y del 021 |
 | 030 | Dashboard de banda: perfil completo y panel | Implementado y desplegado — falta verificar en runtime |
