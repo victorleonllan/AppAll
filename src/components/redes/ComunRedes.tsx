@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { BASE_WEB } from '../../lib/apiWeb';
-import { ORDEN_REDES, Red } from '../../lib/redes/catalogo';
+import type { Red } from '../../lib/redes/catalogo';
 import type { useTenantRedes } from '../../hooks/useTenantRedes';
 import { spacing, fontSize, Paleta } from '../../theme';
 import { useTema } from '../../context/TemaContext';
@@ -21,6 +21,9 @@ const ICONO: Record<Red, keyof typeof Ionicons.glyphMap> = {
   x: 'logo-x',
   tiktok: 'logo-tiktok',
 };
+
+// Spec 215 — lo que promete el módulo Redes sociales (`lib/modulosPro.ts`).
+const REDES_DEL_MODULO: Red[] = ['instagram', 'facebook', 'threads'];
 
 export function IconoRed({
   red,
@@ -50,7 +53,7 @@ export async function abrirPanelRedesWeb(panelWeb: 'local' | 'musico'): Promise<
 interface AvisoRedesProps {
   tenant: TenantRedes;
   disponibles: Red[];
-  /** La API respondió 402: el Pro venció con la pantalla abierta. */
+  /** La API respondió 402: el módulo venció con la pantalla abierta. */
   sinPro?: boolean;
   /** Las cuentas todavía no llegan: sin esto, `disponibles: []` diría «no disponible». */
   cargando?: boolean;
@@ -63,7 +66,7 @@ interface AvisoRedesProps {
  * para que la pantalla decida sin llamar al componente como función: usa un hook.
  */
 export function hayAvisoRedes({ tenant, disponibles, sinPro }: AvisoRedesProps): boolean {
-  return tenant.estado !== 'listo' || !tenant.esPro || !!sinPro || disponibles.length === 0;
+  return tenant.estado !== 'listo' || !tenant.tieneRedes || !!sinPro || disponibles.length === 0;
 }
 
 /** Lo que se muestra cuando la función no está lista; `null` si va la pantalla normal. */
@@ -100,20 +103,19 @@ export function AvisoRedes(props: AvisoRedesProps) {
     );
   }
 
-  // Sin Pro: solo información, sin precio, botón ni link (reglas de las tiendas).
-  if (!tenant.esPro || sinPro) {
+  // Sin el módulo: solo información, sin precio, botón ni link (reglas de las tiendas).
+  if (!tenant.tieneRedes || sinPro) {
     return (
       <View style={styles.centro}>
         <Text style={styles.texto}>
-          Publica tus eventos en Instagram, Facebook, Threads, X y TikTok desde Sonópolis, al momento o
-          programado.
+          Publica tus eventos en Instagram, Facebook y Threads desde Sonópolis, al momento o programado.
         </Text>
         <View style={styles.iconos}>
-          {ORDEN_REDES.map((red) => (
+          {REDES_DEL_MODULO.map((red) => (
             <IconoRed key={red} red={red} size={28} />
           ))}
         </View>
-        <Text style={styles.nota}>Publicar en redes es parte de Sonópolis Pro.</Text>
+        <Text style={styles.nota}>Publicar en redes es parte de Sonópolis Pro Redes sociales.</Text>
       </View>
     );
   }

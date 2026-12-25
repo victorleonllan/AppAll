@@ -131,7 +131,7 @@ export default function DetalleEventoScreen() {
   // el show de una banda en su sala. La API vuelve a revisar el rol (`event_role_of`).
   const tenantRedes = useTenantRedes();
   const redesHabilitado =
-    tenantRedes.estado === 'listo' && tenantRedes.esPro && !!permisos.rol && evento?.status !== 'cancelled';
+    tenantRedes.estado === 'listo' && tenantRedes.tieneRedes && !!permisos.rol && evento?.status !== 'cancelled';
   const { disponibles: redesDisponibles } = useConexionesRedes(tenantRedes.tenantType, redesHabilitado);
   const [optIn, setOptIn] = useState({ acepta: false, telefono: '' });
   useEffect(() => {
@@ -784,7 +784,7 @@ export default function DetalleEventoScreen() {
                 <Text style={styles.textoBotonGestion}>👥 Equipo</Text>
               </TouchableOpacity>
             )}
-            {/* Spec 157 — solo con Pro y las redes encendidas: sin Pro sería un botón que
+            {/* Spec 157 — solo con el módulo Redes y las redes encendidas: sin él sería un botón que
                 no lleva a nada que se pueda hacer en la app. */}
             {redesHabilitado && redesDisponibles.length > 0 && (
               <TouchableOpacity

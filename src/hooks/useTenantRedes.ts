@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext';
 import { useVenues } from '../context/VenuesContext';
 import { supabase } from '../lib/supabase';
 import { mapProfileFromDB } from '../lib/profiles';
-import { esPro } from '../lib/pro';
 import { tieneModulo } from '../lib/modulosPro';
 import { useModulosActivos } from './useModulosPro';
 import { PAISES } from '../constants/paises';
@@ -14,7 +13,6 @@ const ZONA_POR_DEFECTO = 'America/Santiago';
 interface TenantRedes {
   estado: 'cargando' | 'sin_tenant' | 'listo';
   tenantType: TenantType | null;
-  esPro: boolean;
   /** Spec 208 — módulo Redes sociales (o el Pro anterior). */
   tieneRedes: boolean;
   zonaHoraria: string;
@@ -35,7 +33,7 @@ function zonaDe(tenant: Tenant | null): string {
 /**
  * Spec 150 — de qué local o banda se publica en redes, el mismo criterio que la web
  * (`libs/data/crmCorreo.js`): el local cuyo dueño es el usuario, o su propio perfil si
- * es músico. `esPro` se calcula en el cliente para decidir qué pantalla mostrar sin
+ * es músico. `tieneRedes` se calcula en el cliente para decidir qué pantalla mostrar sin
  * pedir nada a la web; el servidor lo vuelve a exigir (402).
  *
  * No reusa `useTenantPropio` (spec 149): su tenant no trae `pais`, que acá hace falta
@@ -85,7 +83,6 @@ export function useTenantRedes(): TenantRedes {
 
   const vacio = {
     tenantType: null,
-    esPro: false,
     tieneRedes: false,
     zonaHoraria: ZONA_POR_DEFECTO,
     panelWeb: null,
@@ -100,7 +97,6 @@ export function useTenantRedes(): TenantRedes {
     return {
       estado: 'listo',
       tenantType: 'venue',
-      esPro: esPro(local),
       tieneRedes: tieneModulo({ sonopolisProHasta: local.sonopolisProHasta, modulosPro }, 'redes'),
       zonaHoraria: zonaDe(local),
       panelWeb: 'local',
@@ -114,7 +110,6 @@ export function useTenantRedes(): TenantRedes {
     return {
       estado: 'listo',
       tenantType: 'musician',
-      esPro: esPro(perfil),
       tieneRedes: tieneModulo({ sonopolisProHasta: perfil.sonopolisProHasta, modulosPro }, 'redes'),
       zonaHoraria: zonaDe(perfil),
       panelWeb: 'musico',

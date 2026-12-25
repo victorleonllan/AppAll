@@ -1,6 +1,6 @@
 # Spec 215 — Redes y la ficha del evento miran su módulo
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` limpio fuera de `supabase/functions`, `expo export` web en verde y los greps de los criterios 2, 3 y 4 sin resultados. Sin probar en pantalla. No está en producción.
 > Capa: FRONTEND. `src/components/redes/ComunRedes.tsx`, `src/screens/RedesScreen.tsx`, `src/screens/PublicarRedesScreen.tsx`, `src/screens/DetalleEventoScreen.tsx`, `src/components/AvisarWhatsApp.tsx`, `src/hooks/useTenantRedes.ts`.
 > Depende de: spec 208, spec 212.
 > Hermano en la web: `/…/redes`, `/…/redes/publicar` y `/cartelera/[id]` (W-374).
@@ -46,3 +46,12 @@
 - Los scripts de prueba van en `mktemp -d`, nunca en el repo.
 - Al cerrar, la línea de estado queda así, sin las palabras «pendiente» ni «sin aplicar»:
   `> Estado: **aplicado en el repo** (AAAA-MM-DD) — <qué verificaste>. No está en producción.`
+
+## Bugs encontrados al aplicar (2026-12-24)
+
+- **El owner del evento que no es la cuenta del tenant no puede leer el módulo.** La RLS de
+  `pro_modulos_activos` (W-368) solo deja leer a la cuenta del tenant y al admin. A esa sesión,
+  `AvisarWhatsApp` le muestra «es parte de Sonópolis Pro WhatsApp» aunque el tenant tenga el módulo
+  (el Pro anterior sí se ve). La web lo resuelve leyendo con service role (W-374); la app no puede
+  sin una lectura nueva en la base o en la API. No se cambió: queda fuera de la capa FRONTEND.
+
