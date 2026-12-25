@@ -3,6 +3,7 @@
 // (W-193, W-216, W-218, W-220). La lógica vive en `useTenantAdmin` (spec 153). Correo
 // y WhatsApp van en modo vista: desde el admin no se envía nada.
 // Spec 170 — Cobros de Pro (W-271).
+// Spec 216 — módulos de Pro del tenant (W-376).
 
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -22,6 +23,9 @@ import type { EventoDeTenant } from '../hooks/useAdminCrm';
 import { SEGMENTOS_BROADCAST } from '../hooks/useAvisoWhatsApp';
 import BotonesPro, { EtiquetaPro, fechaCorta } from '../components/BotonesPro';
 import CobrosPro from '../components/CobrosPro';
+import ModulosDelTenant from '../components/modulos/ModulosDelTenant';
+import { useModulosDelTenant } from '../hooks/useModulosDelTenant';
+import { tieneModulo, type ClaveModulo } from '../lib/modulosPro';
 import { useCobrosPro } from '../hooks/useCobrosPro';
 import { generarCodigoPro, type TipoTenant } from '../lib/adminPro';
 import { etiquetaPais } from '../constants/paises';
@@ -226,6 +230,7 @@ export default function AdminTenantScreen() {
   const { tipo, id } = route.params;
   const t = useTenantAdmin(tipo, id);
   const cobros = useCobrosPro(tipo, id);
+  const modulos = useModulosDelTenant(tipo, id);
 
   if (t.cargando && !t.tenant && !t.error) {
     return (
@@ -246,6 +251,16 @@ export default function AdminTenantScreen() {
 
   const { tenant } = t;
   const etiqueta = tipo === 'venue' ? 'Este local' : 'Esta banda';
+  const conModulos = { sonopolisProHasta: tenant.proHasta, modulosPro: modulos.modulos.datos ?? {} };
+  const tiene = (clave: ClaveModulo) => tieneModulo(conModulos, clave);
+  // En la primera lectura todavía no se sabe: decir «Sin…» sería afirmarlo.
+  const sabeModulos = Boolean(modulos.modulos.datos) || !modulos.cargando;
+  const cola = t.correo?.cola;
+
+  const recargarFicha = () => {
+    t.recargar();
+    modulos.recargar();
+  };
 
   // DetalleEvento vive en CarteleraStack: `navigate` sube hasta el Tab que la tiene.
   const verEvento = (eventoId: string) =>
@@ -277,11 +292,22 @@ export default function AdminTenantScreen() {
           <EtiquetaPro proHasta={tenant.proHasta} />
         </View>
         {tenant.pais && <Text style={styles.textoSecundario}>{etiquetaPais(tenant.pais)}</Text>}
-        <BotonesPro tipo={tipo} id={id} nombre={tenant.nombre} proHasta={tenant.proHasta} onCambio={t.recargar} />
+        <Text style={styles.subtitulo}>Pro anterior (abre los tres módulos)</Text>
+        <BotonesPro tipo={tipo} id={id} nombre={tenant.nombre} proHasta={tenant.proHasta} onCambio={recargarFicha} />
         <Text style={styles.texto}>
-          {tenant.esPro
-            ? `${etiqueta} ve esta misma lista en su panel de contactos y le escribe a su público por correo. Con Pro, además ve los números de WhatsApp, avisa por WhatsApp y publica en redes.`
-            : `${etiqueta} ve esta misma lista en su panel de contactos y le escribe a su público por correo. Sin Pro no ve los números de WhatsApp (aquí sí se muestran), no avisa por WhatsApp ni publica en redes.`}
+          {[
+            `${etiqueta} ve esta misma lista en su panel de contactos y le escribe a su público por correo.`,
+            sabeModulos &&
+              (tiene('mailing') ? 'Con Pro Mailing tiene su cupo diario de correo.' : 'Sin Pro Mailing usa el cupo gratis.'),
+            sabeModulos &&
+              (tiene('whatsapp')
+                ? 'Con Pro WhatsApp ve los números y avisa de sus eventos.'
+                : 'Sin Pro WhatsApp no ve los números (aquí sí se muestran) ni avisa por WhatsApp.'),
+            sabeModulos &&
+              (tiene('redes') ? 'Con Pro Redes sociales publica en sus redes.' : 'Sin Pro Redes sociales no publica en redes.'),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         </Text>
         <View style={styles.notaAdmin}>
           <Text style={styles.textoChico}>
@@ -298,6 +324,17 @@ export default function AdminTenantScreen() {
           <Text style={styles.botonEntradaTexto}>Ver ficha pública</Text>
         </TouchableOpacity>
       </View>
+
+      <ModulosDelTenant
+        tipo={tipo}
+        id={id}
+        nombre={tenant.nombre}
+        pais={tenant.pais}
+        proHasta={tenant.proHasta}
+        cupoCorreo={t.correo?.cupo}
+        datos={modulos}
+        onCambio={recargarFicha}
+      />
 
       <CodigoSuscripcionPro
         tipo={tipo}
@@ -355,6 +392,14 @@ export default function AdminTenantScreen() {
                   ? `Último envío: ${fechaEs(t.correo.ultimoEnvio.createdAt)}, a ${t.correo.ultimoEnvio.destinatarios} personas`
                   : 'Todavía no ha enviado correos'}
               </Text>
+              {cola && (
+                <>
+                  <Text style={styles.negrita}>Saliendo: «{cola.asunto}»</Text>
+                  <Text style={styles.textoSecundario}>
+                    Salieron {cola.enviados} y faltan {cola.pendientes}. El resto sale solo en los próximos días.
+                  </Text>
+                </>
+              )}
             </>
           ) : (
             <ActivityIndicator color={colores.accent} />
@@ -405,7 +450,7 @@ export default function AdminTenantScreen() {
         <RefreshControl
           refreshing={t.cargando}
           onRefresh={() => {
-            t.recargar();
+            recargarFicha();
             cobros.recargar();
           }}
           tintColor={colores.accent}
