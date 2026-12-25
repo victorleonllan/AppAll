@@ -1,6 +1,6 @@
 # Spec 214 — El correo muestra su cupo y los contactos miran el módulo WhatsApp
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` limpio fuera de `supabase/functions`, `expo export` web en verde y los `grep` de los criterios 2 y 3; sin probar en pantalla. No está en producción.
 > Capa: FRONTEND. `src/components/modulos/CupoCorreo.tsx` (nuevo), `src/components/RedactarCorreo.tsx`, `src/screens/ContactosScreen.tsx`.
 > Depende de: spec 208, spec 209, spec 212.
 > Hermano en la web: `components/modulos/CupoCorreo.js`, `components/RedactarCorreo.js` (W-375), `components/TablaContactos.js` (W-374).
