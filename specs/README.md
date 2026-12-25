@@ -145,7 +145,7 @@
 | 210 | Programar el aviso de WhatsApp de un evento (lógica). Requiere 208. Hermano de `w372` y `w375` | **Aplicado en el repo** (24-dic-2026) — `tsc` limpio, mismas fechas y mensajes que la web, hook probado con la API simulada. No está en producción |
 | 211 | Administrar los módulos de Pro (lógica). Requiere 208. Hermano de `w370` y `w376` | Aplicado en el repo (24-dic-2026) — `tsc` limpio fuera de `supabase/functions`, 18 comprobaciones de la parte pura y las tres funciones de admin probadas en la base local. Sin probar en dispositivo. No está en producción |
 | 212 | Los tres módulos en el panel, con candado y su pantalla. Requiere 208. Hermano de `w373` y `w374` | **Aplicado en el repo** (24-dic-2026) — `tsc` y `expo export` web en verde; sin probar en pantalla. No está en producción |
-| 213 | Programar el aviso de WhatsApp desde la app. Requiere 210 y 212. Hermano de `w375` | Propuesto (24-dic-2026) |
+| 213 | Programar el aviso de WhatsApp desde la app. Requiere 210 y 212. Hermano de `w375` | **Aplicado en el repo** (24-dic-2026) — `tsc` y `expo export` web en verde; sin probar en pantalla. No está en producción |
 | 214 | El correo muestra su cupo y los contactos miran el módulo WhatsApp. Requiere 208, 209 y 212. Hermano de `w374` y `w375` | **Aplicado en el repo** (24-dic-2026) — `tsc` y `expo export` web en verde; sin probar en pantalla. No está en producción |
 | 215 | Redes y la ficha del evento miran su módulo. Requiere 208 y 212. Hermano de `w374` | **Aplicado en el repo** (24-dic-2026) — `tsc` y `expo export` web en verde; sin probar en pantalla. No está en producción |
 | 216 | Administrar los módulos desde el admin de la app. Requiere 208 y 211. Hermano de `w376` | Propuesto (24-dic-2026) |

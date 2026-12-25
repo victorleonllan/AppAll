@@ -1,6 +1,6 @@
 # Spec 213 — Programar el aviso de WhatsApp desde la app
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` limpio fuera de `supabase/functions`, `expo export` web en verde y criterios 2 y 3 revisados en el código; sin probar en pantalla. No está en producción.
 > Capa: FRONTEND. `src/components/modulos/ProgramarWhatsApp.tsx` (nuevo), `src/screens/ModuloProScreen.tsx`.
 > Depende de: spec 210, spec 212.
 > Hermano en la web: `components/modulos/ProgramarWhatsApp.js` (W-375).
