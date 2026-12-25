@@ -4,8 +4,8 @@
 // activo, lleva a la herramienta.
 //
 // Una sola pantalla para MiLocalStack y MusicoStack, como `Contactos` (spec 155): cambian
-// los params (`modulo`, `tipo`), no el código. `whatsapp` no tiene acceso: su formulario lo
-// suma el spec 213 en esta pantalla.
+// los params (`modulo`, `tipo`), no el código. `whatsapp` no tiene acceso: con el módulo
+// activo monta su formulario aquí mismo (spec 213).
 
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTenantPropio } from '../hooks/useTenantCrm';
 import { useModulosPro } from '../hooks/useModulosPro';
 import BotonCancelarModulo from '../components/modulos/BotonCancelarModulo';
+import ProgramarWhatsApp from '../components/modulos/ProgramarWhatsApp';
 import {
   ClaveModulo,
   ModuloPro,
@@ -129,6 +130,8 @@ export default function ModuloProScreen() {
           {cancelar}
         </View>
       )}
+
+      {activo && modulo.clave === 'whatsapp' && <ProgramarWhatsApp tenant={tenant} />}
     </ScrollView>
   );
 }
