@@ -1320,6 +1320,17 @@ Detectado al aplicar (addenda del spec 206): el texto «no se pueden cambiar des
 el admin; un borrador ajeno puede abrir como «Evento no encontrado»; la lista «Eventos» del admin no
 relee al volver.
 
+## «Pago pendiente» con salida 🟢 spec 219 aplicado, falta verificar en dispositivo (24-dic-2026)
+
+Se cerró con `tsc`, `expo export` web y `grep`: no se abrió la pantalla ni se hizo una compra.
+
+1. **V (219-a):** cerrar el navegador sin pagar, tocar «Reabrir», pagar: la pantalla pasa a éxito
+   con el talón.
+2. **V (219-b):** «¿Problemas con el pago? Escríbenos» en iPhone y en Android: abre WhatsApp con el
+   evento y el código de compra (sin enviar el mensaje).
+3. **V (219-c):** compra con Flow: el botón y el texto de espera dicen «Flow».
+4. **V (219-d):** en web, «Reabrir» abre la pasarela también con el bloqueo de ventanas activo.
+
 ## Cosas menores, anotadas para no perderlas
 
 - Un deploy de Vercel quedó en estado **Error** (2026-08-06, ~23h antes del deploy actual). Nunca se revisaron sus logs

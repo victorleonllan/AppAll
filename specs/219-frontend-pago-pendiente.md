@@ -1,6 +1,6 @@
 # Spec 219 — «Pago pendiente» con salida: reabrir y pedir ayuda
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores fuera de `supabase/functions`, export web sin errores, `#25D366` como único hex agregado y ningún `Alert` nuevo. Sin probar en navegador ni en dispositivo. No está en producción.
 > Capa: FRONTEND. `src/screens/ConfirmacionCompraScreen.tsx`, `src/screens/DetalleEventoScreen.tsx`.
 > Depende de: spec 217.
 > Hermano en la web: `app/(marketing)/compra/confirmacion/Confirmacion.js` (W-357, W-358, W-359).

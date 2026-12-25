@@ -142,7 +142,7 @@
 | 207 | La confirmación de compra muestra la entrada con su QR (`TalonEntrada`). Hermano de `w320` y `w322` | Aplicado (28-nov-2026) — tsc y build web limpios; pendiente V-207 en dispositivo |
 | 217 | Reabrir el pago y pedir ayuda (lógica). Hermano de `w357`, `w358` y `w359` | Aplicado en el repo (24-dic-2026) — `tsc` limpio fuera de `supabase/functions` y 5 pruebas con `npx tsx`. Sin probar en navegador ni en dispositivo. No está en producción |
 | 218 | Cambiar el local y las bandas al editar (lógica). Hermano de `w360` y `w366` | **Aplicado en el repo** (24-dic-2026), sin producción |
-| 219 | «Pago pendiente» con salida: reabrir y pedir ayuda. Requiere 217. Hermano de `w357`, `w358` y `w359` | Propuesto (24-dic-2026) |
+| 219 | «Pago pendiente» con salida: reabrir y pedir ayuda. Requiere 217. Hermano de `w357`, `w358` y `w359` | **Aplicado en el repo** (24-dic-2026) — `tsc` limpio fuera de `supabase/functions` y export web sin errores. Sin probar en navegador ni en dispositivo (V 219-a a 219-d). No está en producción |
 | 220 | El formulario de local nuevo, en su propio componente. Requiere 218. Hermano de `w367` | **Aplicado en el repo** (24-dic-2026) — `tsc` limpio fuera de `supabase/functions`, export web y textos iguales. Sin probar en navegador ni en dispositivo. No está en producción |
 | 221 | Quien edita cambia sus bandas, y el owner, el local. Requiere 218 y 220. Hermano de `w360` y `w367` | Propuesto (24-dic-2026) |
 | 028 | Correo transaccional por Resend (SMTP + plantillas + dominio propio) | Aplicado y confirmado (2026-08-11) — SMTP, límites, plantilla y remitente en `sonopolis.org` (verificado en Resend). El primero con `onboarding@resend.dev` cayó en spam; con dominio propio, confirmado que ya no |

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +14,10 @@ import { CarteleraStackParamList } from '../navigation/CarteleraStack';
 import { Evento, TicketItemStatus, TicketStatus } from '../types';
 import { supabase } from '../lib/supabase';
 import { etiquetaDeEspecial, getPackDeTicket } from '../lib/especiales';
+import { borrarCheckout, leerCheckout } from '../lib/checkoutGuardado';
+import { destinoReabrirPago, urlAyudaCompra } from '../lib/pagoPendiente';
+import { NOMBRE_PASARELA, Pasarela } from '../lib/pasarelas';
+import { SOPORTE_WHATSAPP_NUMERO } from '../constants/soporte';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
 import { useEstilos } from '../hooks/useEstilos';
 import { useTema } from '../context/TemaContext';
@@ -43,6 +48,8 @@ const VENTANA_POLLING_MS = 3 * 60 * 1000;
 const INTERVALO_POLLING_MS = 3000;
 /** Spec 126 — la compra termina donde termina en la web: mostrando la entrada. */
 const REDIRECT_EXITO_MS = 8000;
+/** Spec 219 — verde de la marca WhatsApp: no es de la paleta, es igual en los dos temas. */
+const VERDE_WHATSAPP = '#25D366';
 
 /** Spec 118 — mismos headers que `pedirConfirmacion` de sonopolisWeb/libs/data/tickets.js. */
 async function pedirConfirmacion(cuerpo: { ticket_id?: string; ticket_ref?: string }) {
@@ -146,7 +153,7 @@ function eventoDeEntrada(evento: Evento): EventoDeEntrada {
 }
 
 // Spec 177 — función de la paleta y no objeto fijo: un objeto de módulo no seguiría el tema.
-const estadosCompra = (c: Paleta): Record<VistaStatus, { icon: keyof typeof Ionicons.glyphMap; color: string; titulo: string; mensaje: string }> => ({
+const estadosCompra = (c: Paleta, nombrePasarela: string): Record<VistaStatus, { icon: keyof typeof Ionicons.glyphMap; color: string; titulo: string; mensaje: string }> => ({
   success: {
     icon: 'checkmark-circle',
     color: c.success,
@@ -169,14 +176,13 @@ const estadosCompra = (c: Paleta): Record<VistaStatus, { icon: keyof typeof Ioni
     icon: 'help-circle',
     color: c.warningText,
     titulo: 'Sin confirmacion todavia',
-    mensaje: 'Mercado Pago aun no confirma el pago. Si ya pagaste, tu entrada se registrara igual: puedes revisarla mas tarde en tus entradas.',
+    mensaje: `${nombrePasarela} aun no confirma el pago. Si ya pagaste, tu entrada se registrara igual: puedes revisarla mas tarde en tus entradas.`,
   },
 });
 
 export default function ConfirmacionCompraScreen() {
   const styles = useEstilos(crearEstilos);
   const { colores } = useTema();
-  const config = useMemo(() => estadosCompra(colores), [colores]);
   const route = useRoute<ConfirmacionRoute>();
   const navigation = useNavigation<NavProp>();
   const { eventos } = useEventos();
@@ -187,12 +193,17 @@ export default function ConfirmacionCompraScreen() {
   const { eventoId, ticketId, ref, status = 'pending' } = route.params ?? {};
   const [actualStatus, setActualStatus] = useState<VistaStatus>(status);
   const [consultando, setConsultando] = useState(false);
+  // Spec 219 — `tickets.pasarela`; sin dato, Mercado Pago, como la web.
+  const [pasarela, setPasarela] = useState<Pasarela | null>(null);
+  const nombrePasarela = (pasarela && NOMBRE_PASARELA[pasarela]) || NOMBRE_PASARELA.mercadopago;
+  const config = useMemo(() => estadosCompra(colores, nombrePasarela), [colores, nombrePasarela]);
   // Si llega solo `ref` (la abrió el deep link con la app cerrada), el ticket y su
   // evento se resuelven por preference_id al montar.
   const [ticketResuelto, setTicketResuelto] = useState<{ id: string; eventoId: string } | null>(null);
   const [resolviendo, setResolviendo] = useState(!ticketId && !!ref);
   const idTicket = ticketId ?? ticketResuelto?.id;
-  const evento = eventos.find((e) => e.id === (eventoId ?? ticketResuelto?.eventoId));
+  const idEvento = eventoId ?? ticketResuelto?.eventoId;
+  const evento = eventos.find((e) => e.id === idEvento);
   const cfg = config[actualStatus] ?? config.failure;
 
   // El intervalo vive en un ref para poder cortarlo tanto desde el timeout como
@@ -236,15 +247,18 @@ export default function ConfirmacionCompraScreen() {
     if (idTicket) {
       const { data } = await supabase
         .from('tickets')
-        .select('status')
+        .select('status, pasarela')
         .eq('id', idTicket)
         .single();
+      if (data?.pasarela) setPasarela(data.pasarela as Pasarela);
       estado = data?.status as TicketStatus | undefined;
     } else {
       estado = confirmacion?.status;
     }
 
     if (estado && estado !== 'pending') {
+      // Spec 219 — el pago ya se resolvió: el enlace guardado no sirve más.
+      void borrarCheckout(idTicket);
       setActualStatus(TICKET_A_VISTA[estado] ?? 'failure');
       return true;
     }
@@ -341,11 +355,53 @@ export default function ConfirmacionCompraScreen() {
     ? fechaCortaEn(evento.comienzaAt, PAISES[evento.pais]?.zonaHoraria ?? PAISES[PAIS_POR_DEFECTO].zonaHoraria)
     : '';
 
-  const reintentarConsulta = async () => {
+  // Spec 219 — el checkout que guardó el botón de compra. `undefined` mientras se lee: sin
+  // eso se vería un instante «Volver a intentar la compra» antes de «Reabrir».
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (resolviendo) return;
+    let activo = true;
+    leerCheckout(idTicket).then((url) => {
+      if (activo) setCheckoutUrl(url);
+    });
+    return () => { activo = false; };
+  }, [idTicket, resolviendo]);
+  const reabrir =
+    actualStatus === 'pending' && checkoutUrl !== undefined
+      ? destinoReabrirPago({ checkoutUrl, eventoId: idEvento })
+      : null;
+
+  const reabrirPasarela = async (url: string) => {
+    if (Platform.OS === 'web') {
+      if (!window.open(url, '_blank')) window.location.assign(url);
+      return;
+    }
+    try {
+      await WebBrowser.openAuthSessionAsync(url, 'appall://compra');
+    } catch (err) {
+      console.error('No se pudo reabrir el pago:', err);
+    }
+    // Vuelva como vuelva (pagó, canceló o cerró), el estado lo dice el ticket.
+    await consultarTicket();
+  };
+
+  const [ayudaFallo, setAyudaFallo] = useState(false);
+  const pedirAyuda = async () => {
+    try {
+      await Linking.openURL(urlAyudaCompra({ artista: evento?.artista, ticketId: idTicket }));
+      setAyudaFallo(false);
+    } catch (err) {
+      console.error('No se pudo abrir WhatsApp:', err);
+      setAyudaFallo(true);
+    }
+  };
+
+  // Spec 219 — consultar a mano sin respuesta no cambia el estado: en `pending` el polling
+  // sigue y el botón de reabrir no puede desaparecer por tocarlo.
+  const consultarAhora = async () => {
     setConsultando(true);
-    const resuelto = await consultarTicket();
+    await consultarTicket();
     setConsultando(false);
-    if (!resuelto) setActualStatus('timeout');
   };
 
   const irACartelera = () => {
@@ -412,18 +468,6 @@ export default function ConfirmacionCompraScreen() {
         </View>
       )}
 
-      {actualStatus === 'timeout' && (
-        <TouchableOpacity
-          style={[styles.boton, styles.botonSecundario]}
-          onPress={reintentarConsulta}
-          disabled={consultando}
-        >
-          <Text style={styles.textoBotonSecundario}>
-            {consultando ? 'Consultando...' : 'Volver a consultar'}
-          </Text>
-        </TouchableOpacity>
-      )}
-
       {actualStatus === 'success' ? (
         <>
           <TouchableOpacity style={styles.boton} onPress={irAMisEntradas}>
@@ -434,9 +478,51 @@ export default function ConfirmacionCompraScreen() {
           </TouchableOpacity>
         </>
       ) : (
-        <TouchableOpacity style={styles.boton} onPress={irACartelera}>
-          <Text style={styles.textoBoton}>Volver a cartelera</Text>
-        </TouchableOpacity>
+        <View style={styles.acciones}>
+          {reabrir?.tipo === 'checkout' && (
+            <>
+              <Text style={styles.preguntaReabrir}>¿No se abrió {nombrePasarela}?</Text>
+              <TouchableOpacity style={styles.accion} onPress={() => reabrirPasarela(reabrir.url)}>
+                <Text style={styles.textoBoton}>Reabrir {nombrePasarela}</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {reabrir?.tipo === 'evento' && (
+            // W-359 — vuelve al evento sin comprar solo: podría cobrar otra cosa.
+            <TouchableOpacity
+              style={styles.accion}
+              onPress={() => navigation.navigate('DetalleEvento', { eventoId: reabrir.eventoId })}
+            >
+              <Text style={styles.textoBoton}>Volver a intentar la compra</Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity style={[styles.accion, styles.accionWhatsApp]} onPress={pedirAyuda}>
+            <Ionicons name="logo-whatsapp" size={18} color={colores.white} />
+            <Text style={styles.textoWhatsApp}>¿Problemas con el pago? Escríbenos</Text>
+          </TouchableOpacity>
+          {ayudaFallo && (
+            <Text style={styles.ayudaFallo} selectable>
+              No se pudo abrir WhatsApp. Escríbenos al +{SOPORTE_WHATSAPP_NUMERO}.
+            </Text>
+          )}
+
+          {(actualStatus === 'pending' || actualStatus === 'timeout') && (
+            <TouchableOpacity
+              style={[styles.accion, styles.accionSecundaria]}
+              onPress={consultarAhora}
+              disabled={consultando}
+            >
+              <Text style={styles.textoBotonSecundario}>
+                {consultando ? 'Consultando…' : 'Consultar ahora'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity style={styles.enlace} onPress={irACartelera}>
+            <Text style={styles.textoEnlace}>Volver a cartelera</Text>
+          </TouchableOpacity>
+        </View>
       )}
     </ScrollView>
   );
@@ -525,4 +611,22 @@ const crearEstilos = (c: Paleta) => StyleSheet.create({
   },
   textoBoton: { color: c.onAccent, fontWeight: 'bold', fontSize: fontSize.md },
   textoBotonSecundario: { color: c.accent, fontWeight: 'bold', fontSize: fontSize.md },
+  acciones: { width: '100%', maxWidth: 420, marginTop: spacing.xl, gap: spacing.sm },
+  accion: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: c.accent,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: borderRadius.sm,
+  },
+  accionSecundaria: { backgroundColor: 'transparent', borderWidth: 1, borderColor: c.accent },
+  accionWhatsApp: { backgroundColor: VERDE_WHATSAPP },
+  textoWhatsApp: { color: c.white, fontWeight: 'bold', fontSize: fontSize.md, flexShrink: 1, textAlign: 'center' },
+  preguntaReabrir: { fontSize: fontSize.sm, color: c.secondary, textAlign: 'center' },
+  ayudaFallo: { fontSize: fontSize.sm, color: c.secondary, textAlign: 'center' },
+  enlace: { alignSelf: 'center', paddingVertical: spacing.sm },
+  textoEnlace: { color: c.secondary, fontWeight: '600', fontSize: fontSize.sm },
 });
