@@ -39,10 +39,9 @@ import { useTema } from '../context/TemaContext';
 const comparable = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const nombreDe = (b: { nombre: string }) => b.nombre || 'Sin nombre';
 
-// «Editar local» y no «Dónde», como en la web: esta pantalla no tiene ese bloque.
 const AVISOS_UBICACION = {
   'sin-ubicacion-propio':
-    'Este local todavía no tiene ubicación. Después de cambiarlo, márcala desde Editar local.',
+    'Este local todavía no tiene ubicación. Después de cambiarlo, márcala en «Dónde».',
   'sin-ubicacion-ajeno':
     'Este local todavía no tiene ubicación: el evento no va a aparecer en el mapa hasta que su dueño la marque. Si el evento es en otro lugar, crea el local nuevo.',
 };

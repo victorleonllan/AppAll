@@ -1345,10 +1345,10 @@ Con cuentas y eventos propios, logout con `scope: 'local'` al terminar. Reemplaz
 
 Detectado al aplicar, sin corregir:
 
-- Al cambiar a un local de **otro país**, el formulario de «Editar evento» conserva el país anterior y
-  «Guardar cambios» lo vuelve a escribir. Ya pasaba con el admin (spec 206).
-- Un músico dueño del local que registró no tiene «Editar local» en la app: no puede marcar ese pin
-  después de cambiar el local, aunque el aviso lo mande ahí.
+- Al cambiar a un local de **otro país**, el formulario conservaba el país anterior: resuelto con el spec 222.
+- Un músico dueño del local que registró no podía marcar su pin en la app: resuelto con el spec 223.
+- **V (223-a):** en el teléfono, un músico dueño de un local abre «Editar» en su evento, mueve el pin en
+  «Dónde» y el punto nuevo se ve en la ficha del local.
 
 ## Cosas menores, anotadas para no perderlas
 
