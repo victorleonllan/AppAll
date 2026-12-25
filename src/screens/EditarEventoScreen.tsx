@@ -118,6 +118,13 @@ export default function EditarEventoScreen() {
     return () => { cancelado = true; };
   }, [eventoId, esOwner]);
 
+  // Spec 222 — cambiar el local puede cambiar el país del evento (W-365). Sin esto,
+  // «Guardar cambios» lo devolvería al país anterior.
+  const venueIdActual = evento?.venueId;
+  useEffect(() => {
+    if (evento?.pais) setPais(evento.pais);
+  }, [venueIdActual]);
+
   const eventoIdCargado = evento?.id;
   useEffect(() => {
     if (!eventoIdCargado) return;

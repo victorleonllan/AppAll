@@ -1,6 +1,6 @@
 # Spec 222 — Al cambiar el local, el formulario toma su país
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` limpio fuera de `supabase/functions`; criterio 2 comprobado en pantalla contra la base local. No está en producción.
 > Capa: FRONTEND. `src/screens/EditarEventoScreen.tsx`.
 > Depende de: spec 221.
 > Hermano en la web: `app/(private)/eventos/[id]/editar/page.js` (W-355: la `key` de `FormEvento`).
