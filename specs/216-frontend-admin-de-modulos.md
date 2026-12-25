@@ -1,6 +1,6 @@
 # Spec 216 — Administrar los módulos desde el admin de la app
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores fuera de `supabase/functions`; `expo export --platform web` termina bien; sin hex ni `Alert.alert` nuevos; `guardarPrecioModulo` solo manda `true` si el módulo ya estaba a la venta. Las pantallas no se abrieron en la app ni se probó una escritura desde ellas. No está en producción.
 > Capa: FRONTEND. `src/screens/AdminModulosScreen.tsx` (nuevo), `src/components/modulos/ModulosDelTenant.tsx` (nuevo), `src/screens/AdminScreen.tsx`, `src/navigation/pantallasAdmin.tsx`, `src/screens/AdminTenantScreen.tsx`.
 > Depende de: spec 208, spec 211.
 > Hermano en la web: `/admin/modulos` y `ModulosDelTenant` (W-376).
@@ -71,3 +71,9 @@ Pro» y «sin Pro» pasa a decirlo por módulo, con las frases de `/admin/crm/[t
 - Los scripts de prueba van en `mktemp -d`, nunca en el repo.
 - Al cerrar, la línea de estado queda así, sin las palabras «pendiente» ni «sin aplicar»:
   `> Estado: **aplicado en el repo** (AAAA-MM-DD) — <qué verificaste>. No está en producción.`
+
+## Notas al aplicar (2026-12-24)
+
+- Antes de guardar un precio «a la venta», la pantalla relee `pro_modulos_precios`: si en la web ya lo sacaron
+  de la venta, no guarda nada. Sin esa lectura, una pantalla vieja podía volver a ponerlo (criterio 3).
+- El precio se acepta solo entero: `formatearMonto` redondea y se confirmaría un monto distinto del guardado.
