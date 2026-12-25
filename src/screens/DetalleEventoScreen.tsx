@@ -30,6 +30,7 @@ import { formatearMonto } from '../lib/precio';
 import { URL_WEB, VERSION_PREVIEW_LINK } from '../constants/web';
 import { Pasarela, getPasarelas, NOMBRE_PASARELA } from '../lib/pasarelas';
 import { crearPagoCompra, ErrorPago, mensajeErrorPago } from '../lib/pagoCompra';
+import { guardarCheckout } from '../lib/checkoutGuardado';
 import { confirmar } from '../lib/confirm';
 import { CarteleraStackParamList } from '../navigation/CarteleraStack';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
@@ -398,7 +399,10 @@ export default function DetalleEventoScreen() {
       // Los destinatarios no se quedan en el dispositivo una vez creado el pago.
       await borrarPendingCompra();
 
+      // Spec 219 — se guarda antes de abrir la pasarela, para reabrirla desde «Pago pendiente».
+      // En web sin `await`: el navegador puede bloquear un `window.open` que va después.
       if (Platform.OS === 'web') {
+        void guardarCheckout(pago.ticketId, pago.checkoutUrl);
         window.open(pago.checkoutUrl, '_blank');
 
         navigation.replace('ConfirmacionCompra', {
@@ -408,6 +412,8 @@ export default function DetalleEventoScreen() {
         });
         return;
       }
+
+      await guardarCheckout(pago.ticketId, pago.checkoutUrl);
 
       // Nativo: `window` no tiene `open`. openAuthSessionAsync espera a que el
       // navegador vuelva por appall://compra y lo cierra solo.
