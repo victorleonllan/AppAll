@@ -1,6 +1,6 @@
 # Spec 218 — Cambiar el local y las bandas al editar (lógica)
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores; 9/9 casos con `tsx` (reglas, `puedeQuitarBanda` y `crearLocalConUbicacion` con funciones simuladas). La parte pura de `localNuevo` quedó en `src/lib/localNuevoDatos.ts` porque `tsx` no carga los imports de red. No está en producción.
 > Capa: LÓGICA. `src/lib/localDelEvento.ts` (nuevo), `src/lib/localNuevo.ts` (nuevo), `src/lib/adminEdicion.ts`, `src/lib/bandas.ts`.
 > Depende de: spec 191, spec 197.
 > Hermano en la web: `libs/localDelEvento.js`, `libs/lineup.js`, `libs/data/events.js` (W-360, W-366). La base es W-365, ya en producción.

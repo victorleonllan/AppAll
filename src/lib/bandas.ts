@@ -119,3 +119,23 @@ export function argsPrincipal(banda: BandaRef): { p_musico: string | null; p_art
 export function estaEnElEvento(bandas: BandaRef[], banda: BandaRef): boolean {
   return (bandas ?? []).some((b) => b.tipo === banda.tipo && b.id === banda.id);
 }
+
+/**
+ * Spec 218 (W-360) — si quien edita puede quitar esta banda adicional desde la
+ * edición del evento. Quitar la banda que ES la cuenta de la sesión dispara
+ * `event_artists_release_admin` (W-347) y saca a esa persona del evento a mitad
+ * de la edición, así que sin admin no se ofrece. El admin no pierde acceso.
+ * Una ficha (`tipo: 'ficha'`) nunca es la sesión, aunque comparta id.
+ */
+export function puedeQuitarBanda({
+  banda,
+  userId,
+  admin,
+}: {
+  banda: BandaRef | null | undefined;
+  userId: string | null | undefined;
+  admin: boolean;
+}): boolean {
+  if (admin) return true;
+  return !(banda?.tipo === 'cuenta' && banda.id === userId);
+}

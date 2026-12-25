@@ -302,6 +302,14 @@ export async function adminCambiarLocalEvento(eventId: string, venueId: string):
   return rpc('admin_cambiar_local_evento', { p_event: eventId, p_venue: venueId });
 }
 
+/**
+ * Spec 218 (W-366) — cambia el local y reasigna quién es admin del evento. La base
+ * acepta al `owner` y al admin de Sonópolis (W-365). Devuelve la fila del evento.
+ */
+export async function cambiarLocalEvento(eventId: string, venueId: string): Promise<any> {
+  return rpc('cambiar_local_evento', { p_event: eventId, p_venue: venueId });
+}
+
 /** Devuelve la fila del evento: de ahí sale el `artist_name` nuevo. */
 export async function adminCambiarPrincipalEvento(eventId: string, banda: BandaRef): Promise<any> {
   return rpc('admin_cambiar_principal_evento', { p_event: eventId, ...argsPrincipal(banda) });
