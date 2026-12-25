@@ -1,6 +1,6 @@
 # Spec 210 — Programar el aviso de WhatsApp de un evento (lógica)
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores; 15/15 tests de la web contra el port; 53.760 comparaciones iguales a la web; hook probado con 200, 404, 402, 409, 500 y 503 simulados. No está en producción.
 > Capa: LÓGICA. `src/lib/programarAviso.ts` (nuevo), `src/lib/whatsappProgramados.ts` (nuevo), `src/hooks/useProgramarWhatsApp.ts` (nuevo).
 > Depende de: spec 208.
 > Hermano en la web: `libs/programarAviso.js` y `/api/whatsapp/programados` (W-372), datos de `components/modulos/PaginaModulo.js` y `ProgramarWhatsApp.js` (W-375).
@@ -70,3 +70,12 @@ del mapeo de `sonopolisWeb/libs/data/whatsappProgramados.js`. `CupoWhatsApp` igu
 - Los scripts de prueba van en `mktemp -d`, nunca en el repo.
 - Al cerrar, la línea de estado queda así, sin las palabras «pendiente» ni «sin aplicar»:
   `> Estado: **aplicado en el repo** (AAAA-MM-DD) — <qué verificaste>. No está en producción.`
+
+## Bugs encontrados al aplicar (2026-12-24)
+
+- **El 404 del `GET` solo se ve como 404 en el teléfono.** En el build web de la app la llamada es de otro
+  origen y lleva `Authorization`, así que el navegador manda antes un `OPTIONS`. Producción responde 404 a
+  ese `OPTIONS` (comprobado con `curl`), el preflight falla y `fetch` lanza un error de red sin status. Ahí
+  la pantalla mostraría «No pudimos conectar con Sonópolis…» en vez de `disponible: false`. Deducido de las
+  reglas de CORS; no se probó en un navegador. Dura hasta que la web publique la ruta (W-372); no se cambió
+  el código.
