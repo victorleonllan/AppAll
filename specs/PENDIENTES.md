@@ -1320,6 +1320,36 @@ Detectado al aplicar (addenda del spec 206): el texto «no se pueden cambiar des
 el admin; un borrador ajeno puede abrir como «Evento no encontrado»; la lista «Eventos» del admin no
 relee al volver.
 
+## «Pago pendiente» con salida 🟢 spec 219 aplicado, falta verificar en dispositivo (24-dic-2026)
+
+Se cerró con `tsc`, `expo export` web y `grep`: no se abrió la pantalla ni se hizo una compra.
+
+1. **V (219-a):** cerrar el navegador sin pagar, tocar «Reabrir», pagar: la pantalla pasa a éxito
+   con el talón.
+2. **V (219-b):** «¿Problemas con el pago? Escríbenos» en iPhone y en Android: abre WhatsApp con el
+   evento y el código de compra (sin enviar el mensaje).
+3. **V (219-c):** compra con Flow: el botón y el texto de espera dicen «Flow».
+4. **V (219-d):** en web, «Reabrir» abre la pasarela también con el bloqueo de ventanas activo.
+
+## Bandas y local para quien edita 🟢 spec 221 aplicado, falta verificar en dispositivo (24-dic-2026)
+
+Se cerró con `tsc`, `expo export` web, `grep` y SQL en la base local: no se abrió la pantalla.
+Con cuentas y eventos propios, logout con `scope: 'local'` al terminar. Reemplaza la mitad
+«sin bloque «Bandas y local»» de **V (206-e)**.
+
+1. **V (221-a):** owner → «Editar» su evento: el bloque dice «Bandas y local»; agrega y quita una
+   banda, cambia el local y crea uno nuevo con pin (con correo propio, ver si llega la invitación).
+2. **V (221-b):** editor → dice «Bandas», sin local ni «Cambiar» en la principal; agrega una banda
+   (y crea una ficha nueva) y quita otra; su propia cuenta lleva «(tú)» y no tiene «Quitar».
+3. **V (221-c):** admin → cambia banda principal y local en un evento ajeno.
+
+Detectado al aplicar, sin corregir:
+
+- Al cambiar a un local de **otro país**, el formulario conservaba el país anterior: resuelto con el spec 222.
+- Un músico dueño del local que registró no podía marcar su pin en la app: resuelto con el spec 223.
+- **V (223-a):** en el teléfono, un músico dueño de un local abre «Editar» en su evento, mueve el pin en
+  «Dónde» y el punto nuevo se ve en la ficha del local.
+
 ## Cosas menores, anotadas para no perderlas
 
 - Un deploy de Vercel quedó en estado **Error** (2026-08-06, ~23h antes del deploy actual). Nunca se revisaron sus logs

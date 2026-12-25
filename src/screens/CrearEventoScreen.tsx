@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, Alert, ActivityIndicator, Switch,
@@ -6,7 +6,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Banda, BorradorPreventa, TipoPrecio, Venue, VenueType } from '../types';
 import { BorradorEspecial, crearEspecialesDeBorrador } from '../lib/especiales';
-import { VENUE_LABEL, venueEmoji, venueLabel } from '../lib/venues';
+import { venueEmoji } from '../lib/venues';
 import { mismaBanda, tituloDelLineup } from '../lib/lineup';
 import { agregarBandasAdicionales } from '../hooks/useBandasDelEvento';
 import { enviarInvitacionSonopolis, mensajeErrorInvitacion } from '../lib/invitacionesSonopolis';
@@ -22,20 +22,20 @@ import { useAuth } from '../context/AuthContext';
 import { useVenues } from '../context/VenuesContext';
 import { useEventos } from '../context/EventosContext';
 import GeneroPicker from '../components/GeneroPicker';
-import PaisPicker from '../components/PaisPicker';
 import ArtistaSelector from '../components/ArtistaSelector';
 import PreventasEvento from '../components/PreventasEvento';
 import TicketsEspecialesEvento from '../components/TicketsEspecialesEvento';
 import DatosPagoEvento, { DATOS_PAGO_VACIOS } from '../components/DatosPagoEvento';
 import CampoImagen from '../components/CampoImagen';
 import UbicacionLocal from '../components/UbicacionLocal';
+import LocalNuevo from '../components/LocalNuevo';
 import { CampoFecha, CampoHora } from '../components/CampoFecha';
-import { PAIS_POR_DEFECTO, etiquetaPais } from '../constants/paises';
+import { PAIS_POR_DEFECTO } from '../constants/paises';
+import { LocalNuevoDatos, localNuevoVacio } from '../lib/localNuevoDatos';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
 import { useEstilos } from '../hooks/useEstilos';
 import { useTema } from '../context/TemaContext';
 
-const TIPOS_VENUE = Object.keys(VENUE_LABEL) as VenueType[];
 const MAX_DESCRIPCION = 900;
 const FALTA_UBICACION = 'Confirma la ubicación del local para crear el evento';
 const claveBanda = (b: Banda) => `${b.tipo}:${b.id}`;
@@ -61,9 +61,8 @@ export default function CrearEventoScreen() {
   const [otrasBandas, setOtrasBandas] = useState<Banda[]>([]);
   // `key` del segundo selector: cambiarla lo vacía tras cada banda agregada.
   const [selectorOtra, setSelectorOtra] = useState(0);
-  // Spec 199 — correos para invitar al publicar: bandas sin cuenta (por `tipo:id`) y local nuevo.
+  // Spec 199 — correos para invitar al publicar: bandas sin cuenta, por `tipo:id`.
   const [correosBandas, setCorreosBandas] = useState<Record<string, string>>({});
-  const [correoLocal, setCorreoLocal] = useState('');
   // Spec 198 — «Soy yo» (W-338): un músico puede ser la principal o una adicional.
   const { musico: miPerfil } = usePerfilMusico(role === 'musician' && user ? user.id : null);
   const yo = role === 'musician' ? { nombre: miPerfil?.nombre ?? '', foto: miPerfil?.foto ?? null } : null;
@@ -73,15 +72,11 @@ export default function CrearEventoScreen() {
   const [suggestions, setSuggestions] = useState<Venue[]>([]);
   // Subformulario de local nuevo: «+ Agregar» ya no crea el local al tocarlo.
   const [creandoLocal, setCreandoLocal] = useState(false);
-  const [nuevoNombre, setNuevoNombre] = useState('');
-  const [nuevoTipo, setNuevoTipo] = useState<VenueType>('sala');
-  const [nuevaDireccion, setNuevaDireccion] = useState('');
-  const [nuevaComuna, setNuevaComuna] = useState('');
-  const [nuevoTelefono, setNuevoTelefono] = useState('');
-  const [nuevoInstagram, setNuevoInstagram] = useState('');
-  // Spec 095 — país del local nuevo. El evento hereda `venue.pais` (Decisión 4).
-  const [paisNuevoVenue, setPaisNuevoVenue] = useState(PAIS_POR_DEFECTO);
-  const [pickerPaisVisible, setPickerPaisVisible] = useState(false);
+  // Spec 095 — el evento hereda `venue.pais` (Decisión 4).
+  const [localNuevo, setLocalNuevo] = useState<LocalNuevoDatos>(() => ({
+    ...localNuevoVacio(PAIS_POR_DEFECTO),
+    tipo: 'sala',
+  }));
   // Si el local nuevo se creó pero un paso posterior falló, reintentar no debe
   // crear un segundo local ni una segunda dirección.
   const [localCreado, setLocalCreado] = useState<Venue | null>(null);
@@ -90,8 +85,6 @@ export default function CrearEventoScreen() {
   // ubicación», solo donde no hay mapa.
   const [ubicacion, setUbicacion] = useState<Punto | null>(null);
   const [ubicacionResuelta, setUbicacionResuelta] = useState(false);
-  const [buscarUbicacionAl, setBuscarUbicacionAl] = useState(0);
-  const direccionRef = useRef<TextInput>(null);
 
   const [fecha, setFecha] = useState('');
   const [hora, setHora] = useState('');
@@ -169,7 +162,7 @@ export default function CrearEventoScreen() {
   };
 
   const handleAbrirLocalNuevo = () => {
-    setNuevoNombre(venueQuery.trim());
+    setLocalNuevo((l) => ({ ...l, nombre: venueQuery.trim() }));
     setCreandoLocal(true);
     setSuggestions([]);
   };
@@ -178,16 +171,16 @@ export default function CrearEventoScreen() {
     setCreandoLocal(false);
     setLocalCreado(null);
     setDireccionCreada(false);
-    olvidarUbicacion();
+    handleUbicacion(null, false);
   };
 
-  // Spec 200 — cambiar dirección, comuna o país borra la confirmación del pin.
-  const olvidarUbicacion = () => {
-    setUbicacion(null);
-    setUbicacionResuelta(false);
+  const handleUbicacion = (punto: Punto | null, resuelta: boolean) => {
+    setUbicacion(punto);
+    setUbicacionResuelta(resuelta);
   };
 
-  const localNuevoCompleto = creandoLocal && nuevoNombre.trim() !== '' && nuevaDireccion.trim() !== '';
+  const localNuevoCompleto =
+    creandoLocal && localNuevo.nombre.trim() !== '' && localNuevo.direccion.trim() !== '';
 
   const validar = (): string | null => {
     if (!artista) return 'Elige un artista o crea uno nuevo';
@@ -225,11 +218,11 @@ export default function CrearEventoScreen() {
         venue = localCreado;
         if (!venue) {
           venue = await createVenue({
-            name: nuevoNombre.trim(),
-            type: nuevoTipo,
-            pais: paisNuevoVenue,
-            telefono: nuevoTelefono.trim() || undefined,
-            instagram: nuevoInstagram.trim() || undefined,
+            name: localNuevo.nombre.trim(),
+            type: localNuevo.tipo as VenueType,
+            pais: localNuevo.pais,
+            telefono: localNuevo.telefono.trim() || undefined,
+            instagram: localNuevo.instagram.trim() || undefined,
             ownerId: user.id,
             ...(ubicacion ? { lat: ubicacion.lat, lng: ubicacion.lng } : {}),
           });
@@ -237,8 +230,8 @@ export default function CrearEventoScreen() {
         }
         if (!direccionCreada) {
           await crearDireccion(venue.id, {
-            address: nuevaDireccion,
-            comuna: nuevaComuna.trim() || null,
+            address: localNuevo.direccion,
+            comuna: localNuevo.comuna.trim() || null,
             lat: ubicacion?.lat,
             lng: ubicacion?.lng,
           });
@@ -319,8 +312,9 @@ export default function CrearEventoScreen() {
         }
       });
       // Solo el local creado en este formulario.
-      if (!selectedVenue && correoLocal.trim()) {
-        invitar(venue.name, invitarDuenoLocalDelEvento({ email: correoLocal.trim(), venueId: venue.id }));
+      const correoLocal = localNuevo.correo.trim();
+      if (!selectedVenue && correoLocal) {
+        invitar(venue.name, invitarDuenoLocalDelEvento({ email: correoLocal, venueId: venue.id }));
       }
       const noSalieron = (await Promise.all(invitaciones)).filter((f): f is string => f !== null);
       if (noSalieron.length > 0) {
@@ -456,122 +450,14 @@ export default function CrearEventoScreen() {
             )}
           </>
         ) : (
-          <View style={styles.subform}>
-            <Text style={styles.sublabel}>Nombre *</Text>
-            <TextInput
-              style={styles.input}
-              value={nuevoNombre}
-              onChangeText={setNuevoNombre}
-              placeholderTextColor={colores.muted}
-            />
-
-            <Text style={styles.sublabel}>Tipo *</Text>
-            <View style={styles.chips}>
-              {TIPOS_VENUE.map((t) => {
-                const activo = nuevoTipo === t;
-                return (
-                  <TouchableOpacity
-                    key={t}
-                    style={[styles.chip, activo && styles.chipActivo]}
-                    onPress={() => setNuevoTipo(t)}
-                  >
-                    <Text style={[styles.chipTexto, activo && styles.chipTextoActivo]}>
-                      {venueEmoji(t)} {venueLabel(t)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={styles.sublabel}>Dirección *</Text>
-            <TextInput
-              ref={direccionRef}
-              style={styles.input}
-              value={nuevaDireccion}
-              onChangeText={(t) => { setNuevaDireccion(t); olvidarUbicacion(); }}
-              onBlur={() => setBuscarUbicacionAl((n) => n + 1)}
-              placeholder="Ej: Av. Italia 1234"
-              placeholderTextColor={colores.muted}
-            />
-
-            <Text style={styles.sublabel}>País *</Text>
-            <TouchableOpacity style={styles.input} onPress={() => setPickerPaisVisible(true)}>
-              <Text style={styles.inputTexto}>{etiquetaPais(paisNuevoVenue)}</Text>
-            </TouchableOpacity>
-
-            <Text style={styles.sublabel}>Comuna</Text>
-            <TextInput
-              style={styles.input}
-              value={nuevaComuna}
-              onChangeText={(t) => { setNuevaComuna(t); olvidarUbicacion(); }}
-              onBlur={() => setBuscarUbicacionAl((n) => n + 1)}
-              placeholder="Ej: Providencia"
-              placeholderTextColor={colores.muted}
-            />
-
-            <Text style={styles.sublabel}>Teléfono (opcional)</Text>
-            <TextInput
-              style={styles.input}
-              value={nuevoTelefono}
-              onChangeText={setNuevoTelefono}
-              placeholder="+56 9 1234 5678"
-              placeholderTextColor={colores.muted}
-              keyboardType="phone-pad"
-            />
-
-            <Text style={styles.sublabel}>Instagram (opcional)</Text>
-            <TextInput
-              style={styles.input}
-              value={nuevoInstagram}
-              onChangeText={setNuevoInstagram}
-              placeholder="@local"
-              placeholderTextColor={colores.muted}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            <TextInput
-              style={[styles.input, styles.inputCorreoLocal]}
-              value={correoLocal}
-              onChangeText={setCorreoLocal}
-              placeholder="Correo del local para invitarlo a Sonópolis (opcional)"
-              accessibilityLabel="Correo del local para invitarlo a Sonópolis"
-              placeholderTextColor={colores.muted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            <UbicacionLocal
-              direccion={nuevaDireccion}
-              comuna={nuevaComuna}
-              pais={paisNuevoVenue}
-              nombre={nuevoNombre}
-              tipo={nuevoTipo}
-              valor={ubicacion}
-              puedeMover
-              modo="crear"
-              buscarAl={buscarUbicacionAl}
-              onCorregir={() => direccionRef.current?.focus()}
-              onConfirmar={(p) => { setUbicacion(p); setUbicacionResuelta(true); }}
-            />
-
-            <TouchableOpacity onPress={handleCancelarLocalNuevo}>
-              <Text style={styles.enlace}>Cancelar, elegir de la lista</Text>
-            </TouchableOpacity>
-          </View>
+          <LocalNuevo
+            value={localNuevo}
+            onChange={setLocalNuevo}
+            ubicacion={ubicacion}
+            onUbicacion={handleUbicacion}
+            onCancelar={handleCancelarLocalNuevo}
+          />
         )}
-        <PaisPicker
-          visible={pickerPaisVisible}
-          onClose={() => setPickerPaisVisible(false)}
-          seleccionado={paisNuevoVenue}
-          onCambiar={(p) => {
-            if (p === paisNuevoVenue) return;
-            setPaisNuevoVenue(p);
-            olvidarUbicacion();
-          }}
-          titulo="País del local"
-        />
 
         <Text style={styles.label}>Fecha *</Text>
         <CampoFecha
@@ -715,13 +601,6 @@ const crearEstilos = (c: Paleta) => StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
-  sublabel: {
-    fontSize: fontSize.xs,
-    fontWeight: '600',
-    color: c.secondary,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
-  },
   input: {
     backgroundColor: c.cardBackground,
     padding: 12,
@@ -746,34 +625,16 @@ const crearEstilos = (c: Paleta) => StyleSheet.create({
     gap: spacing.sm,
   },
   inputCorreo: { marginTop: spacing.xs },
-  inputCorreoLocal: { marginTop: spacing.sm },
   otraBandaDatos: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   otraBandaNombre: { fontSize: fontSize.md, color: c.primary, flexShrink: 1 },
   enSonopolis: { fontSize: fontSize.xs, color: c.success, fontWeight: '600' },
   enlace: { fontSize: fontSize.sm, color: c.accent, fontWeight: '600', marginTop: spacing.sm },
   error: { fontSize: fontSize.sm, color: c.danger, marginTop: spacing.md },
-  subform: {
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: borderRadius.sm,
-    padding: spacing.sm,
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   interruptor: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
   interruptorTextos: { flex: 1 },
   interruptorTitulo: { fontSize: fontSize.sm, fontWeight: '600', color: c.primary },
   interruptorTituloEspecial: { color: c.especial },
   interruptorAyuda: { fontSize: fontSize.xs, color: c.muted, marginTop: 2 },
-  chip: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: borderRadius.sm,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  chipActivo: { backgroundColor: c.accent, borderColor: c.accent },
-  chipTexto: { fontSize: fontSize.sm, color: c.primary },
-  chipTextoActivo: { color: c.onAccent, fontWeight: '600' },
   suggestions: {
     backgroundColor: c.cardBackground,
     borderWidth: 1,
