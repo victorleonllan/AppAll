@@ -1,6 +1,6 @@
 # Spec 223 — «Dónde»: el pin del local desde la edición del evento
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` limpio fuera de `supabase/functions`, export web bien, y en pantalla contra la base local: dueño, músico dueño, editor, admin y cambio de local. El mapa y mover el pin solo se ven en el teléfono, sin probar. No está en producción.
 > Capa: FRONTEND. `src/screens/EditarEventoScreen.tsx`, `src/components/BandasYLocal.tsx`.
 > Depende de: spec 200, spec 222.
 > Hermano en la web: `app/(private)/eventos/[id]/editar/page.js` (W-340, W-352), sección «Dónde».

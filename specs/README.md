@@ -146,6 +146,7 @@
 | 220 | El formulario de local nuevo, en su propio componente. Requiere 218. Hermano de `w367` | **Aplicado en el repo** (24-dic-2026) — `tsc` limpio fuera de `supabase/functions`, export web y textos iguales. Sin probar en navegador ni en dispositivo. No está en producción |
 | 221 | Quien edita cambia sus bandas, y el owner, el local. Requiere 218 y 220. Hermano de `w360` y `w367` | **Aplicado en el repo** (24-dic-2026) — `tsc`, export web y criterio 3 en la base local. Sin probar en navegador ni en dispositivo (V 221-a a 221-c). No está en producción |
 | 222 | Al cambiar el local, el formulario toma su país. Requiere 221. Hermano de `w355` | **Aplicado en el repo** (24-dic-2026) — probado en pantalla contra la base local. Sin probar en dispositivo. No está en producción |
+| 223 | «Dónde»: el pin del local desde la edición del evento. Requiere 200 y 222. Hermano de `w340` y `w352` | **Aplicado en el repo** (24-dic-2026) — probado en pantalla contra la base local, sin mapa. Mover el pin queda por probar en el teléfono (V 223-a). No está en producción |
 | 028 | Correo transaccional por Resend (SMTP + plantillas + dominio propio) | Aplicado y confirmado (2026-08-11) — SMTP, límites, plantilla y remitente en `sonopolis.org` (verificado en Resend). El primero con `onboarding@resend.dev` cayó en spam; con dominio propio, confirmado que ya no |
 | 029 | Correo de confirmación de compra | Propuesto — depende del 028 y del 021 |
 | 030 | Dashboard de banda: perfil completo y panel | Implementado y desplegado — falta verificar en runtime |

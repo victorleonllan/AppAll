@@ -26,6 +26,9 @@ import InvitarBandasDelEvento from '../components/InvitarBandasDelEvento';
 import InvitarLocalDelEvento from '../components/InvitarLocalDelEvento';
 import AvisoEdicionAdmin from '../components/AvisoEdicionAdmin';
 import BandasYLocal from '../components/BandasYLocal';
+import UbicacionLocal from '../components/UbicacionLocal';
+import { puedeEditarComoDueno } from '../lib/edicionAdmin';
+import { puntoDeVenue } from '../lib/ubicacion';
 import { puedeCambiarLocal } from '../lib/localDelEvento';
 import { PAIS_POR_DEFECTO, etiquetaPais } from '../constants/paises';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
@@ -66,7 +69,7 @@ export default function EditarEventoScreen() {
   const permisos = useEventoPermisos(eventoId);
   const { esOwner } = permisos;
   const { user, role } = useAuth();
-  const { allVenues } = useVenues();
+  const { allVenues, guardarUbicacionLocal } = useVenues();
 
   const evento = eventos.find((e) => e.id === eventoId);
   const inicial = separarFechaHora(evento?.comienzaAt);
@@ -227,6 +230,35 @@ export default function EditarEventoScreen() {
           // Sin esto, guardar el formulario pisaría el nombre nuevo con el viejo.
           onCambioPrincipal={setArtista}
         />
+      )}
+
+      {/* Spec 223 — el pin se guarda solo, sin pasar por «Guardar cambios». Lo mueve el dueño
+          del local (también el músico que lo registró) o el admin; la base lo vuelve a decidir. */}
+      {permisos.puedeEditar && local && (
+        <View style={[styles.card, styles.cardDonde]}>
+          <Text style={styles.titulo}>Dónde</Text>
+          <Text style={styles.inputTexto}>{local.name}</Text>
+          <Text style={styles.ayuda}>
+            {[local.address, local.comuna].filter(Boolean).join(', ') || 'Sin dirección escrita'}
+          </Text>
+          <UbicacionLocal
+            key={local.id}
+            direccion={local.address ?? ''}
+            comuna={local.comuna}
+            pais={local.pais}
+            nombre={local.name}
+            tipo={local.type}
+            valor={puntoDeVenue(local)}
+            puedeMover={puedeEditarComoDueno({ userId: user?.id, duenoId: local.ownerId, esAdmin: permisos.esAdmin })}
+            modo="editar"
+            onConfirmar={async (p) => {
+              if (p) await guardarUbicacionLocal(local.id, p);
+            }}
+          />
+          <Text style={[styles.ayuda, styles.notaDonde]}>
+            La dirección escrita se cambia en el perfil del local, no aquí.
+          </Text>
+        </View>
       )}
 
       <View style={styles.card}>
@@ -409,6 +441,8 @@ const crearEstilos = (c: Paleta) => StyleSheet.create({
     borderRadius: borderRadius.lg,
     padding: spacing.lg,
   },
+  cardDonde: { marginBottom: spacing.md },
+  notaDonde: { marginTop: spacing.sm },
   titulo: {
     fontSize: fontSize.lg,
     fontWeight: 'bold',
