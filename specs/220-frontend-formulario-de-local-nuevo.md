@@ -1,6 +1,6 @@
 # Spec 220 — El formulario de local nuevo, en su propio componente
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` limpio fuera de `supabase/functions`, export web sin errores, textos iguales con `git show`, sin hex ni `Alert.alert` nuevos. No está en producción.
 > Capa: FRONTEND. `src/components/LocalNuevo.tsx` (nuevo), `src/screens/CrearEventoScreen.tsx`.
 > Depende de: spec 218.
 > Hermano en la web: `components/LocalNuevo.js` (W-367).
