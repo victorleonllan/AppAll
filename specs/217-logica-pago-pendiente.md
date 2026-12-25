@@ -1,6 +1,6 @@
 # Spec 217 — Reabrir el pago y pedir ayuda (lógica)
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc` sin errores fuera de `supabase/functions`; 5 pruebas con `npx tsx` (misma URL que la web, destino, `https://` y almacenamiento simulado en web y nativo, también cuando lanza). Sin probar en navegador ni en dispositivo. No está en producción.
 > Capa: LÓGICA. `src/lib/pagoPendiente.ts` (nuevo), `src/lib/checkoutGuardado.ts` (nuevo), `src/constants/soporte.ts` (nuevo).
 > Depende de: spec 151.
 > Hermano en la web: `libs/pagoPendiente.js` (W-357, W-358, W-359).
