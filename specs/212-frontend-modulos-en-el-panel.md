@@ -1,6 +1,6 @@
 # Spec 212 — Los tres módulos en el panel, con candado y su pantalla
 
-> Estado: propuesto (2026-12-24)
+> Estado: **aplicado en el repo** (2026-12-24) — `tsc --noEmit` sin errores, `expo export --platform web` termina bien, sin hex nuevos ni `Alert.alert`, y el grep de venta solo da comentarios. El criterio 4 se revisó leyendo el código, sin abrir la app. No está en producción.
 > Capa: FRONTEND. `src/screens/ModuloProScreen.tsx` (nuevo), `src/components/modulos/FilaModulo.tsx` (nuevo), `src/components/modulos/BotonCancelarModulo.tsx` (nuevo), `src/components/TarjetaPro.tsx`, `src/screens/DashboardLocalScreen.tsx`, `src/screens/PerfilMusicoScreen.tsx`, `src/navigation/MiLocalStack.tsx`, `src/navigation/MusicoStack.tsx`.
 > Depende de: spec 208.
 > Hermano en la web: `components/SidebarNav.js`, `components/modulos/PaginaModulo.js` (W-373), `components/CardSonopolisPro.js` (W-374).

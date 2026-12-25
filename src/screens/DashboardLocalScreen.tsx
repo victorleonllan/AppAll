@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, FlatList, Image, ActivityIndicator } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { useVenues } from '../context/VenuesContext';
@@ -10,6 +10,10 @@ import { confirmar } from '../lib/confirm';
 import TarjetaEvento from '../components/TarjetaEvento';
 import TarjetaPro from '../components/TarjetaPro';
 import { useMiSuscripcionPro } from '../hooks/useMiSuscripcionPro';
+import { useModulosPro } from '../hooks/useModulosPro';
+import FilaModulo from '../components/modulos/FilaModulo';
+import { ClaveModulo, MODULOS_PRO } from '../lib/modulosPro';
+import { esPro } from '../lib/pro';
 import BotonAdmin from '../components/BotonAdmin';
 import BotonInvitarASonopolis from '../components/BotonInvitarASonopolis';
 import NumerosPanel from '../components/NumerosPanel';
@@ -98,6 +102,15 @@ export default function DashboardLocalScreen() {
   // hook no puede ir después; sin local, `null` no consulta.
   const { suscripcion, recargar: recargarSuscripcion } = useMiSuscripcionPro('venue', miVenue?.id ?? null);
 
+  // Spec 212 — los módulos de Pro, releídos al volver al panel. También antes del return.
+  const { activos: modulosActivos, recargar: recargarModulos } = useModulosPro('venue', miVenue?.id ?? null);
+  useFocusEffect(
+    useCallback(() => {
+      recargarModulos();
+    }, [recargarModulos])
+  );
+  const verModulo = (modulo: ClaveModulo) => navigation.navigate('ModuloPro', { modulo, tipo: 'venue' });
+
   // Sin local asociado: no hay nada que resumir. El único camino es
   // registrarlo — esto es lo que hoy no existe (spec 031, "El local no existe").
   if (!miVenue) {
@@ -176,7 +189,14 @@ export default function DashboardLocalScreen() {
               onVerContactos={() => navigation.navigate('Contactos', { tipo: 'venue' })}
               suscripcion={suscripcion}
               onCambio={recargarSuscripcion}
+              modulosActivos={modulosActivos}
+              onVerModulo={verModulo}
             />
+            {/* Spec 212 — con el Pro anterior la tarjeta no trae las filas: van debajo. */}
+            {esPro(miVenue) &&
+              MODULOS_PRO.map((m) => (
+                <FilaModulo key={m.clave} modulo={m} activo onPress={() => verModulo(m.clave)} />
+              ))}
           </View>
 
           {/* Botón de crear evento arriba: hasta ahora quedaba al final de toda la lista. */}
@@ -204,10 +224,6 @@ export default function DashboardLocalScreen() {
             onPress={() => navigation.navigate('Contactos', { tipo: 'venue' })}
           >
             <Text style={styles.textoBotonSecundario}>✉️ Correo</Text>
-          </TouchableOpacity>
-          {/* Spec 157 — también sin Pro: lleva a la explicación neutra, no a una oferta. */}
-          <TouchableOpacity style={styles.botonEscaner} onPress={() => navigation.navigate('Redes')}>
-            <Text style={styles.textoBotonSecundario}>📣 Redes</Text>
           </TouchableOpacity>
 
           <Text style={styles.tituloSeccion}>Próximos eventos</Text>

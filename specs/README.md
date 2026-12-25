@@ -144,7 +144,7 @@
 | 209 | Cupo de correo y envíos en varios días (lógica). Requiere 208. Hermano de `w371` y `w375` | Aplicado en el repo (24-dic-2026) — `tsc` limpio fuera de `supabase/functions` y 32 comprobaciones contra la web. El hook sin ejecutar ni probar en dispositivo. No está en producción |
 | 210 | Programar el aviso de WhatsApp de un evento (lógica). Requiere 208. Hermano de `w372` y `w375` | Propuesto (24-dic-2026) |
 | 211 | Administrar los módulos de Pro (lógica). Requiere 208. Hermano de `w370` y `w376` | Propuesto (24-dic-2026) |
-| 212 | Los tres módulos en el panel, con candado y su pantalla. Requiere 208. Hermano de `w373` y `w374` | Propuesto (24-dic-2026) |
+| 212 | Los tres módulos en el panel, con candado y su pantalla. Requiere 208. Hermano de `w373` y `w374` | **Aplicado en el repo** (24-dic-2026) — `tsc` y `expo export` web en verde; sin probar en pantalla. No está en producción |
 | 213 | Programar el aviso de WhatsApp desde la app. Requiere 210 y 212. Hermano de `w375` | Propuesto (24-dic-2026) |
 | 214 | El correo muestra su cupo y los contactos miran el módulo WhatsApp. Requiere 208, 209 y 212. Hermano de `w374` y `w375` | Propuesto (24-dic-2026) |
 | 215 | Redes y la ficha del evento miran su módulo. Requiere 208 y 212. Hermano de `w374` | Propuesto (24-dic-2026) |

@@ -3,6 +3,7 @@
 // y sin ningún llamado a pagar por fuera: Pro no se vende en la app.
 // Spec 169 — con suscripción dice cuándo se renueva y deja cancelar; sigue sin precio ni
 // nombre del medio de pago externo (Decisión 2).
+// Spec 212 — sin el Pro anterior la tarjeta son los tres módulos, cada uno con su candado.
 
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import {
@@ -15,10 +16,11 @@ import {
   MiSuscripcionPro,
 } from '../lib/pro';
 import { TipoTenant } from '../lib/adminPro';
+import { ClaveModulo, ModulosActivos, MODULOS_PRO, tieneModulo } from '../lib/modulosPro';
+import FilaModulo from './modulos/FilaModulo';
 import BotonCancelarSuscripcionPro from './BotonCancelarSuscripcionPro';
 import { spacing, borderRadius, fontSize, Paleta } from '../theme';
 import { useEstilos } from '../hooks/useEstilos';
-import { useTema } from '../context/TemaContext';
 
 interface Props {
   tenant: { id?: string; sonopolisProHasta?: string | null };
@@ -27,14 +29,17 @@ interface Props {
   onVerContactos?: () => void; // el 155 lo pasa; sin él no se dibuja el enlace
   suscripcion?: MiSuscripcionPro | null; // de useMiSuscripcionPro (spec 168)
   onCambio?: () => void; // la pantalla recarga la suscripción después de cancelar
+  modulosActivos?: ModulosActivos; // de useModulosPro (spec 208)
+  onVerModulo?: (clave: ClaveModulo) => void; // sin él las filas no se tocan
 }
 
 const ESTADOS_SUSCRIPCION = ['activa', 'pausada', 'cancelada'];
 
 // Spec 184 — `etiqueta` ya no se usa en el texto; se conserva en `Props` porque la pasan las pantallas.
-export default function TarjetaPro({ tenant, tipo, onVerContactos, suscripcion, onCambio }: Props) {
+export default function TarjetaPro({
+  tenant, tipo, onVerContactos, suscripcion, onCambio, modulosActivos, onVerModulo,
+}: Props) {
   const styles = useEstilos(crearEstilos);
-  const { colores } = useTema();
   const activo = esPro(tenant);
   const sinVencimiento = esProSinVencimiento(tenant);
   const dias = diasRestantesPro(tenant);
@@ -88,11 +93,18 @@ export default function TarjetaPro({ tenant, tipo, onVerContactos, suscripcion, 
         </>
       ) : (
         <>
-          <Text style={styles.texto}>
-            Tus contactos y los correos a tu público son gratis. Con Sonópolis Pro avisas a tu público por
-            WhatsApp desde la ficha de cada evento y ves el número de quienes lo dejaron.
-          </Text>
-          <Text style={[styles.texto, { color: colores.muted }]}>Tu cuenta no tiene Sonópolis Pro activo.</Text>
+          <Text style={styles.texto}>Cada herramienta es un módulo aparte.</Text>
+          {MODULOS_PRO.map((m) => (
+            <FilaModulo
+              key={m.clave}
+              modulo={m}
+              activo={tieneModulo(
+                { sonopolisProHasta: tenant.sonopolisProHasta, modulosPro: modulosActivos },
+                m.clave,
+              )}
+              onPress={onVerModulo ? () => onVerModulo(m.clave) : undefined}
+            />
+          ))}
         </>
       )}
     </View>
